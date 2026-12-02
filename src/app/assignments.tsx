@@ -4,9 +4,10 @@ import LoadingOverlay from "@/components/loading-overlay";
 import { ClassOption, Subtask, Task, useTasks } from "@/context/task-context";
 import { useUser } from "@/context/user-context";
 import { Colors, Radius, S } from "@/styles/shared";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -39,6 +40,10 @@ export default function AssignmentsScreen() {
     useTasks();
   const activeClasses = classes.filter((c) => !c.isArchived);
 
+  // ── Refs for native HTML date input triggers on web ─────────────
+  const addDateInputRef = useRef<any>(null);
+  const editDateInputRef = useRef<any>(null);
+
   const [activeTab, setActiveTab] = useState<
     "incomplete" | "completed" | "archived"
   >("incomplete");
@@ -58,7 +63,6 @@ export default function AssignmentsScreen() {
   const [confirmConfig, setConfirmConfig] = useState({
     title: "",
     message: "",
-    // 🔥 Added "error" type
     type: "save" as "save" | "delete" | "error",
     onConfirm: () => {},
   });
@@ -67,7 +71,12 @@ export default function AssignmentsScreen() {
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [selectedClass, setSelectedClass] = useState<ClassOption>(
-    activeClasses[0] || { id: "default", name: "General", instructor: "Self" },
+    activeClasses[0] || {
+      id: "default",
+      name: "General",
+      instructor: "Self",
+      icon: "fa-book",
+    },
   );
   const [isClassDropdownOpen, setIsClassDropdownOpen] = useState(false);
   const [newDescription, setNewDescription] = useState("");
@@ -80,6 +89,15 @@ export default function AssignmentsScreen() {
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [editClassDropdownOpen, setEditClassDropdownOpen] = useState(false);
   const [editSubtaskInput, setEditSubtaskInput] = useState("");
+
+  const getClassIcon = (subjectName: string) => {
+    const found = classes.find((c) => c.name === subjectName);
+    return found?.icon || "fa-bookmark";
+  };
+
+  const getObjectIcon = (cls: ClassOption | undefined) => {
+    return cls?.icon || "fa-bookmark";
+  };
 
   // ── Deadline Helpers (Late, Today, Due Soon, Date filtering) ──
   const getTaskUrgency = (dateString: string) => {
@@ -138,10 +156,10 @@ export default function AssignmentsScreen() {
 
   const handleAddSubtask = () => {
     if (!subtaskInput.trim()) return;
-    setModalSubtasks([
-      ...modalSubtasks,
+    setModalSubtasks((prev) => [
+      ...prev,
       {
-        id: Date.now().toString(),
+        id: Date.now().toString() + Math.random().toString(),
         title: subtaskInput.trim(),
         completed: false,
       },
@@ -149,11 +167,18 @@ export default function AssignmentsScreen() {
     setSubtaskInput("");
   };
 
+  const handleToggleAddSubtask = (subtaskId: string) => {
+    setModalSubtasks((prev) =>
+      prev.map((sub) =>
+        sub.id === subtaskId ? { ...sub, completed: !sub.completed } : sub,
+      ),
+    );
+  };
+
   const handleRemoveSubtask = (id: string) =>
-    setModalSubtasks(modalSubtasks.filter((s) => s.id !== id));
+    setModalSubtasks((prev) => prev.filter((s) => s.id !== id));
 
   const handleSaveNewTask = () => {
-    // 🔥 Add the validation check here
     if (!newTitle.trim()) {
       setConfirmConfig({
         title: "Missing Task Name",
@@ -204,7 +229,7 @@ export default function AssignmentsScreen() {
       subtasks: [
         ...editingTask.subtasks,
         {
-          id: Date.now().toString(),
+          id: Date.now().toString() + Math.random().toString(),
           title: editSubtaskInput.trim(),
           completed: false,
         },
@@ -224,7 +249,6 @@ export default function AssignmentsScreen() {
   const promptSaveEditedTask = () => {
     if (!editingTask) return;
 
-    // 🔥 Add the validation check here
     if (!editingTask.title.trim()) {
       setConfirmConfig({
         title: "Missing Task Name",
@@ -381,13 +405,13 @@ export default function AssignmentsScreen() {
           >
             <Text style={styles.filterDropdownLabel}>Class Filter</Text>
             <TouchableOpacity
-              style={styles.dropdownSelectButton}
+              style={styles.filterDropdownSelectButton}
               onPress={() => {
                 setIsClassFilterDropdownOpen(!isClassFilterDropdownOpen);
                 setIsDateFilterDropdownOpen(false);
               }}
             >
-              <Text style={styles.dropdownSelectText} numberOfLines={1}>
+              <Text style={styles.filterDropdownSelectText} numberOfLines={1}>
                 {selectedClassFilter === "All"
                   ? "All Classes"
                   : selectedClassFilter}
@@ -405,7 +429,7 @@ export default function AssignmentsScreen() {
             </TouchableOpacity>
 
             {isClassFilterDropdownOpen && (
-              <View style={styles.dropdownListContainer}>
+              <View style={styles.filterDropdownListContainer}>
                 <TouchableOpacity
                   style={[
                     styles.dropdownItem,
@@ -464,13 +488,13 @@ export default function AssignmentsScreen() {
           >
             <Text style={styles.filterDropdownLabel}>Due Date Filter</Text>
             <TouchableOpacity
-              style={styles.dropdownSelectButton}
+              style={styles.filterDropdownSelectButton}
               onPress={() => {
                 setIsDateFilterDropdownOpen(!isDateFilterDropdownOpen);
                 setIsClassFilterDropdownOpen(false);
               }}
             >
-              <Text style={styles.dropdownSelectText} numberOfLines={1}>
+              <Text style={styles.filterDropdownSelectText} numberOfLines={1}>
                 {selectedDateFilter === "All"
                   ? "All Dates"
                   : selectedDateFilter}
@@ -486,7 +510,7 @@ export default function AssignmentsScreen() {
             </TouchableOpacity>
 
             {isDateFilterDropdownOpen && (
-              <View style={styles.dropdownListContainer}>
+              <View style={styles.filterDropdownListContainer}>
                 {["All", "Today", "This Week", "This Month"].map(
                   (filterName) => (
                     <TouchableOpacity
@@ -666,9 +690,19 @@ export default function AssignmentsScreen() {
                   style={styles.dropdownSelectButton}
                   onPress={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
                 >
-                  <Text style={styles.dropdownSelectText}>
-                    {selectedClass ? selectedClass.name : "Select a class..."}
-                  </Text>
+                  <View
+                    style={[S.row, { gap: 8, flex: 1, alignItems: "center" }]}
+                  >
+                    <FaIcon
+                      fa={getObjectIcon(selectedClass)}
+                      emoji="📚"
+                      size={16}
+                      color={Colors.primary}
+                    />
+                    <Text style={styles.dropdownSelectText}>
+                      {selectedClass ? selectedClass.name : "Select a class..."}
+                    </Text>
+                  </View>
                   <FaIcon
                     fa={
                       isClassDropdownOpen ? "fa-chevron-up" : "fa-chevron-down"
@@ -694,15 +728,32 @@ export default function AssignmentsScreen() {
                           setIsClassDropdownOpen(false);
                         }}
                       >
-                        <Text
+                        <View
                           style={[
-                            styles.dropdownItemText,
-                            selectedClass.id === cls.id &&
-                              styles.dropdownItemTextSelected,
+                            S.row,
+                            { gap: 8, flex: 1, alignItems: "center" },
                           ]}
                         >
-                          {cls.name}
-                        </Text>
+                          <FaIcon
+                            fa={getObjectIcon(cls)}
+                            emoji="📚"
+                            size={16}
+                            color={
+                              selectedClass.id === cls.id
+                                ? Colors.primary
+                                : Colors.textSecondary
+                            }
+                          />
+                          <Text
+                            style={[
+                              styles.dropdownItemText,
+                              selectedClass.id === cls.id &&
+                                styles.dropdownItemTextSelected,
+                            ]}
+                          >
+                            {cls.name}
+                          </Text>
+                        </View>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -745,9 +796,28 @@ export default function AssignmentsScreen() {
 
               {modalSubtasks.map((sub) => (
                 <View key={sub.id} style={S.subtaskChip}>
-                  <Text style={[S.subtaskText, { flex: 1 }]} numberOfLines={1}>
-                    {sub.title}
-                  </Text>
+                  <TouchableOpacity
+                    style={[S.row, { flex: 1, alignItems: "center" }]}
+                    onPress={() => handleToggleAddSubtask(sub.id)}
+                    activeOpacity={0.7}
+                  >
+                    <FaIcon
+                      fa={sub.completed ? "fa-square-check" : "fa-square"}
+                      emoji={sub.completed ? "☑️" : "⬜"}
+                      size={14}
+                      color={sub.completed ? Colors.success : Colors.textMuted}
+                    />
+                    <Text
+                      style={[
+                        S.subtaskText,
+                        sub.completed && S.subtaskTextDone,
+                        { flex: 1, marginLeft: 8 },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {sub.title}
+                    </Text>
+                  </TouchableOpacity>
                   <TouchableOpacity onPress={() => handleRemoveSubtask(sub.id)}>
                     <FaIcon
                       fa="fa-xmark"
@@ -759,14 +829,55 @@ export default function AssignmentsScreen() {
                 </View>
               ))}
 
-              <Text style={S.fieldLabel}>Deadline (YYYY-MM-DD) *</Text>
-              <TextInput
-                style={S.input}
-                placeholder="2026-10-20"
-                value={newDueDate}
-                onChangeText={setNewDueDate}
-                placeholderTextColor={Colors.textMuted}
-              />
+              <Text style={S.fieldLabel}>Deadline *</Text>
+              <View style={styles.dateInputContainer}>
+                <TextInput
+                  ref={addDateInputRef}
+                  style={[styles.styledDateInput, { flex: 1, marginBottom: 0 }]}
+                  placeholder="YYYY-MM-DD"
+                  value={newDueDate}
+                  onChangeText={setNewDueDate}
+                  placeholderTextColor={Colors.textMuted}
+                  {...(Platform.OS === "web" ? ({ type: "date" } as any) : {})}
+                />
+                {Platform.OS === "web" && (
+                  <input
+                    type="date"
+                    style={{
+                      position: "absolute",
+                      opacity: 0,
+                      pointerEvents: "none",
+                      width: 0,
+                      height: 0,
+                    }}
+                    ref={(el) => {
+                      addDateInputRef.current = el;
+                    }}
+                    onChange={(e) => setNewDueDate(e.target.value)}
+                  />
+                )}
+                <TouchableOpacity
+                  style={styles.calendarIconButton}
+                  onPress={() => {
+                    if (Platform.OS === "web") {
+                      if (addDateInputRef.current) {
+                        try {
+                          addDateInputRef.current.showPicker?.();
+                        } catch {
+                          addDateInputRef.current.focus();
+                        }
+                      }
+                    }
+                  }}
+                >
+                  <FaIcon
+                    fa="fa-calendar-days"
+                    emoji="📅"
+                    size={18}
+                    color={Colors.primary}
+                  />
+                </TouchableOpacity>
+              </View>
 
               <View
                 style={[
@@ -823,9 +934,19 @@ export default function AssignmentsScreen() {
                       setEditClassDropdownOpen(!editClassDropdownOpen)
                     }
                   >
-                    <Text style={styles.dropdownSelectText}>
-                      {editingTask.subject || "Select a class..."}
-                    </Text>
+                    <View
+                      style={[S.row, { gap: 8, flex: 1, alignItems: "center" }]}
+                    >
+                      <FaIcon
+                        fa={getClassIcon(editingTask.subject)}
+                        emoji="📚"
+                        size={16}
+                        color={Colors.primary}
+                      />
+                      <Text style={styles.dropdownSelectText}>
+                        {editingTask.subject || "Select a class..."}
+                      </Text>
+                    </View>
                     <FaIcon
                       fa={
                         editClassDropdownOpen
@@ -857,15 +978,32 @@ export default function AssignmentsScreen() {
                             setEditClassDropdownOpen(false);
                           }}
                         >
-                          <Text
+                          <View
                             style={[
-                              styles.dropdownItemText,
-                              editingTask.subject === cls.name &&
-                                styles.dropdownItemTextSelected,
+                              S.row,
+                              { gap: 8, flex: 1, alignItems: "center" },
                             ]}
                           >
-                            {cls.name}
-                          </Text>
+                            <FaIcon
+                              fa={getObjectIcon(cls)}
+                              emoji="📚"
+                              size={16}
+                              color={
+                                editingTask.subject === cls.name
+                                  ? Colors.primary
+                                  : Colors.textSecondary
+                              }
+                            />
+                            <Text
+                              style={[
+                                styles.dropdownItemText,
+                                editingTask.subject === cls.name &&
+                                  styles.dropdownItemTextSelected,
+                              ]}
+                            >
+                              {cls.name}
+                            </Text>
+                          </View>
                         </TouchableOpacity>
                       ))}
                     </View>
@@ -910,19 +1048,23 @@ export default function AssignmentsScreen() {
                 {editingTask.subtasks.map((sub) => (
                   <View key={sub.id} style={S.subtaskChip}>
                     <TouchableOpacity
-                      style={[S.row, { flex: 1 }]}
+                      style={[S.row, { flex: 1, alignItems: "center" }]}
                       onPress={() => handleToggleSubtaskCompletion(sub.id)}
+                      activeOpacity={0.7}
                     >
                       <FaIcon
                         fa={sub.completed ? "fa-square-check" : "fa-square"}
-                        emoji=""
+                        emoji={sub.completed ? "☑️" : "⬜"}
                         size={14}
-                        color={Colors.primary}
+                        color={
+                          sub.completed ? Colors.success : Colors.textMuted
+                        }
                       />
                       <Text
                         style={[
                           S.subtaskText,
                           sub.completed && S.subtaskTextDone,
+                          { marginLeft: 8 },
                         ]}
                         numberOfLines={1}
                       >
@@ -942,15 +1084,66 @@ export default function AssignmentsScreen() {
                   </View>
                 ))}
 
-                <Text style={S.fieldLabel}>Deadline (YYYY-MM-DD)</Text>
-                <TextInput
-                  style={S.input}
-                  value={editingTask.dueDate}
-                  onChangeText={(t) =>
-                    setEditingTask({ ...editingTask, dueDate: t })
-                  }
-                  placeholderTextColor={Colors.textMuted}
-                />
+                <Text style={S.fieldLabel}>Deadline</Text>
+                <View style={styles.dateInputContainer}>
+                  <TextInput
+                    ref={editDateInputRef}
+                    style={[
+                      styles.styledDateInput,
+                      { flex: 1, marginBottom: 0 },
+                    ]}
+                    value={editingTask.dueDate}
+                    onChangeText={(t) =>
+                      setEditingTask({ ...editingTask, dueDate: t })
+                    }
+                    placeholderTextColor={Colors.textMuted}
+                    {...(Platform.OS === "web"
+                      ? ({ type: "date" } as any)
+                      : {})}
+                  />
+                  {Platform.OS === "web" && (
+                    <input
+                      type="date"
+                      style={{
+                        position: "absolute",
+                        opacity: 0,
+                        pointerEvents: "none",
+                        width: 0,
+                        height: 0,
+                      }}
+                      ref={(el) => {
+                        editDateInputRef.current = el;
+                      }}
+                      onChange={(e) =>
+                        setEditingTask({
+                          ...editingTask,
+                          dueDate: e.target.value,
+                        })
+                      }
+                    />
+                  )}
+                  <TouchableOpacity
+                    style={styles.calendarIconButton}
+                    onPress={() => {
+                      if (Platform.OS === "web") {
+                        if (editDateInputRef.current) {
+                          try {
+                            editDateInputRef.current.showPicker?.();
+                          } catch {
+                            editDateInputRef.current.focus();
+                          }
+                        }
+                      }
+                    }}
+                  >
+                    <FaIcon
+                      fa="fa-calendar-days"
+                      emoji="📅"
+                      size={18}
+                      color={Colors.primary}
+                    />
+                  </TouchableOpacity>
+                </View>
 
                 <View
                   style={[
@@ -973,7 +1166,7 @@ export default function AssignmentsScreen() {
                     </Text>
                   </TouchableOpacity>
 
-                  <View style={[S.row, { gap: 8 }]}>
+                  <View style={[S.row, { gap: 10 }]}>
                     <TouchableOpacity
                       style={S.btnCancel}
                       onPress={() => setEditModalVisible(false)}
@@ -1012,7 +1205,6 @@ export default function AssignmentsScreen() {
                 { justifyContent: "flex-end", gap: 10, marginTop: 16 },
               ]}
             >
-              {/* 🔥 Hide Cancel button if it's an error */}
               {confirmConfig.type !== "error" && (
                 <TouchableOpacity
                   style={S.btnCancel}
@@ -1021,22 +1213,19 @@ export default function AssignmentsScreen() {
                   <Text style={S.btnCancelText}>Cancel</Text>
                 </TouchableOpacity>
               )}
-              
+
               <TouchableOpacity
                 style={
-                  confirmConfig.type === "delete"
-                    ? S.btnDanger
-                    : S.btnPrimary
+                  confirmConfig.type === "delete" ? S.btnDanger : S.btnPrimary
                 }
                 onPress={confirmConfig.onConfirm}
               >
                 <Text style={S.btnWhiteText}>
-                  {/* 🔥 Change button text based on type */}
                   {confirmConfig.type === "delete"
-                    ? "Confirm"
+                    ? "Delete"
                     : confirmConfig.type === "error"
                       ? "Got it"
-                      : "Save"}
+                      : "Confirm"}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1098,6 +1287,38 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: Colors.textSecondary,
     marginBottom: 4,
+  },
+  filterDropdownSelectButton: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: Colors.inputBg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  filterDropdownSelectText: {
+    fontSize: 13,
+    color: Colors.textPrimary,
+    fontWeight: "500",
+  },
+  filterDropdownListContainer: {
+    position: "absolute",
+    top: 56,
+    left: 0,
+    right: 0,
+    backgroundColor: Colors.cardBg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: Radius.sm,
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 10,
+    zIndex: 9999,
+    overflow: "hidden",
   },
 
   tab: {
@@ -1185,6 +1406,33 @@ const styles = StyleSheet.create({
     backgroundColor: "#fffbeb",
   },
 
+  // Date input wrapper with calendar icon button & stylized picker box
+  dateInputContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 12,
+  },
+  styledDateInput: {
+    backgroundColor: Colors.inputBg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  calendarIconButton: {
+    backgroundColor: Colors.primaryLight || "#eff6ff",
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: Radius.sm,
+    padding: 11,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
   // Confirmation Modal Overlay & Card (Rendered at top-most level)
   confirmModalOverlay: {
     flex: 1,
@@ -1220,7 +1468,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
 
-  // Dropdown Select Menu Styles
+  // Dropdown Select Menu Styles (Matched to index.tsx)
   dropdownSelectButton: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1230,16 +1478,17 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderLight,
     borderRadius: Radius.sm,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 12,
+    marginBottom: 6,
   },
   dropdownSelectText: {
-    fontSize: 13,
+    fontSize: 14,
     color: Colors.textPrimary,
     fontWeight: "500",
   },
   dropdownListContainer: {
     position: "absolute",
-    top: 56,
+    top: 52,
     left: 0,
     right: 0,
     backgroundColor: Colors.cardBg,
@@ -1247,15 +1496,15 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderLight,
     borderRadius: Radius.sm,
     shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 10,
-    zIndex: 9999,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 4,
+    zIndex: 100,
     overflow: "hidden",
   },
   dropdownItem: {
     paddingVertical: 11,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderLight,
   },
@@ -1263,7 +1512,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primaryLight,
   },
   dropdownItemText: {
-    fontSize: 13,
+    fontSize: 14,
     color: Colors.textPrimary,
   },
   dropdownItemTextSelected: {

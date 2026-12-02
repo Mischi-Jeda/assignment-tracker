@@ -1,8 +1,10 @@
 // src/context/user-context.tsx
 import { supabase } from "@/lib/supabase";
+import type { User } from "@supabase/supabase-js";
 import React, { createContext, useContext, useEffect, useState } from "react";
 
 export interface UserProfile {
+  id: string;
   name: string;
   email: string;
 }
@@ -18,6 +20,12 @@ interface UserContextType {
 
 const UserContext = createContext<UserContextType | undefined>(undefined);
 
+const toProfile = (u: User): UserProfile => ({
+  id: u.id,
+  name: u.user_metadata?.username || "User",
+  email: u.email || "",
+});
+
 export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
@@ -26,14 +34,9 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isLoadingSession, setIsLoadingSession] = useState(true);
 
   useEffect(() => {
-    // Check initial session
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
-        const username = session.user.user_metadata?.username || "User";
-        setUser({
-          name: username,
-          email: session.user.email || "",
-        });
+        setUser(toProfile(session.user));
         setIsLoggedIn(true);
       } else {
         setIsLoggedIn(false);
@@ -42,16 +45,11 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
       setIsLoadingSession(false);
     });
 
-    // Listen to auth changes
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       if (session?.user) {
-        const username = session.user.user_metadata?.username || "User";
-        setUser({
-          name: username,
-          email: session.user.email || "",
-        });
+        setUser(toProfile(session.user));
         setIsLoggedIn(true);
       } else {
         setIsLoggedIn(false);

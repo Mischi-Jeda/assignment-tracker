@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 
+
 function Icon({
   fa,
   emoji,
@@ -33,7 +34,7 @@ function Icon({
 }
 
 export default function ProfileScreen() {
-  const { user, signOut } = useUser();
+  const { user, setUser, signOut } = useUser();
   const { classes } = useTasks();
 
   // ── Profile editing ──────────────────────────────────────────────
@@ -50,14 +51,12 @@ export default function ProfileScreen() {
   const activeClasses = classes.filter((c) => !c.isArchived);
 
   const handleSaveProfile = async () => {
-    if (!nameInput.trim() || !emailInput.trim() || !user) return;
+    if (!nameInput.trim() || !user) return;
     setIsSaving(true);
-
     try {
-      await authService.updateProfile(user.id, {
-        name: nameInput,
-        email: emailInput,
-      });
+      const name = nameInput.trim();
+      await authService.updateProfile(user.id, { name });
+      setUser({ ...user, name });
       setIsEditing(false);
     } catch (error) {
       console.error("Failed to update profile", error);
@@ -66,6 +65,8 @@ export default function ProfileScreen() {
       setIsSaving(false);
     }
   };
+
+  // ...rest of the file unchanged
 
   // Triggers the custom modal
   const handleLogoutPress = () => {
