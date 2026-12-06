@@ -1,10 +1,12 @@
 // src/app/index.tsx
 import { AppIcon, IconLabel } from "@/components/icon-label";
 import LoadingOverlay from "@/components/loading-overlay";
+import { SkeletonBlock } from "@/components/skeleton";
 import { ClassOption, Subtask, Task, useTasks } from "@/context/task-context";
+import { AppTheme, useAppTheme } from "@/context/theme-context";
 import { useUser } from "@/context/user-context";
 import { Colors, Radius, S } from "@/styles/shared";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Modal,
   Platform,
@@ -21,24 +23,155 @@ function FaIcon({
   fa,
   emoji,
   size = 16,
-  color = Colors.textPrimary,
+  color,
 }: {
   fa: string;
   emoji: string;
   size?: number;
   color?: string;
 }) {
+  const { theme } = useAppTheme();
   void emoji;
-  return <AppIcon name={fa} size={size} color={color} />;
+  return <AppIcon name={fa} size={size} color={color ?? theme.textPrimary} />;
+}
+
+// ── Skeleton for Home Screen ────────────────────────────────────
+function HomeSkeleton({ theme }: { theme: AppTheme }) {
+  return (
+    <View>
+      {/* Welcome Card Skeleton */}
+      <View
+        style={[
+          styles.welcomeCard,
+          { backgroundColor: theme.cardBg, borderColor: theme.borderLight },
+        ]}
+      >
+        <SkeletonBlock
+          width="58%"
+          height={22}
+          borderRadius={6}
+          style={{ marginBottom: 8 }}
+        />
+        <SkeletonBlock width="78%" height={14} borderRadius={4} />
+      </View>
+
+      {/* Summary Section Skeleton */}
+      <SkeletonBlock
+        width={95}
+        height={16}
+        borderRadius={6}
+        style={{ marginBottom: 12 }}
+      />
+      <View style={styles.statsRow}>
+        {[0, 1, 2, 3].map((item) => (
+          <View
+            key={item}
+            style={[
+              styles.statCard,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderLight,
+              },
+            ]}
+          >
+            <SkeletonBlock width={18} height={18} borderRadius={9} />
+            <SkeletonBlock width={28} height={22} borderRadius={6} />
+            <SkeletonBlock width="75%" height={11} borderRadius={4} />
+          </View>
+        ))}
+      </View>
+
+      {/* Incomplete Assignments Section Skeleton */}
+      <SkeletonBlock
+        width={185}
+        height={16}
+        borderRadius={6}
+        style={{ marginTop: 24, marginBottom: 12 }}
+      />
+      <View
+        style={[
+          S.card,
+          {
+            marginBottom: 16,
+            backgroundColor: theme.cardBg,
+            borderColor: theme.borderLight,
+          },
+        ]}
+      >
+        <View style={[S.row, { marginBottom: 14, gap: 8 }]}>
+          <SkeletonBlock width={16} height={16} borderRadius={4} />
+          <SkeletonBlock width={150} height={16} borderRadius={6} />
+        </View>
+
+        {[0, 1, 2].map((item) => (
+          <View
+            key={item}
+            style={[
+              S.taskCard,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderLight,
+                justifyContent: "space-between",
+                alignItems: "center",
+              },
+            ]}
+          >
+            <View style={[S.row, { flex: 1, gap: 10 }]}>
+              <SkeletonBlock width={18} height={18} borderRadius={4} />
+              <View style={{ flex: 1, gap: 6 }}>
+                <SkeletonBlock width="72%" height={15} borderRadius={4} />
+                <SkeletonBlock width="45%" height={12} borderRadius={4} />
+              </View>
+            </View>
+            <View style={{ alignItems: "flex-end", gap: 6 }}>
+              <SkeletonBlock width={72} height={14} borderRadius={4} />
+              <SkeletonBlock width={54} height={11} borderRadius={4} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 export default function HomeScreen() {
-  const { user } = useUser();
+  const { isDarkMode, theme } = useAppTheme();
+
+  const userContext = useUser() as any;
+  const user = userContext?.user ?? { name: "" };
   const displayName = user.name ? user.name.split(" ")[0] : "User";
 
-  const { tasks, classes, addTask, updateTask, deleteTask, toggleTaskStatus } =
-    useTasks();
-  const activeClasses = classes.filter((c) => !c.isArchived);
+  const taskContext = useTasks() as any;
+  const {
+    tasks = [],
+    classes = [],
+    addTask,
+    updateTask,
+    deleteTask,
+    toggleTaskStatus,
+  } = taskContext;
+
+  // ── Page skeleton loading state ───────────────────────────────
+  const [isPageLoading, setIsPageLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsPageLoading(false);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const isLoading = Boolean(
+    taskContext?.isLoading ??
+    taskContext?.loading ??
+    userContext?.isLoading ??
+    userContext?.loading ??
+    isPageLoading,
+  );
+
+  const activeClasses: ClassOption[] = classes.filter(
+    (c: ClassOption) => !c.isArchived,
+  );
 
   // ── Refs for native HTML date input triggers on web ─────────────
   const addDateInputRef = useRef<any>(null);
@@ -46,10 +179,10 @@ export default function HomeScreen() {
 
   // ── Local helper to toggle subtask status directly via updateTask ──
   const toggleSubtaskStatus = (taskId: string, subtaskId: string) => {
-    const targetTask = tasks.find((t) => t.id === taskId);
+    const targetTask = tasks.find((t: Task) => t.id === taskId);
     if (!targetTask) return;
 
-    const updatedSubtasks = targetTask.subtasks.map((sub) =>
+    const updatedSubtasks = targetTask.subtasks.map((sub: Subtask) =>
       sub.id === subtaskId ? { ...sub, completed: !sub.completed } : sub,
     );
 
@@ -60,9 +193,15 @@ export default function HomeScreen() {
   };
 
   // ── Stats for Summary ───────────────────────────────────────────
-  const incompleteCount = tasks.filter((t) => t.status === "incomplete").length;
-  const completedCount = tasks.filter((t) => t.status === "completed").length;
-  const archivedCount = tasks.filter((t) => t.status === "archived").length;
+  const incompleteCount = tasks.filter(
+    (t: Task) => t.status === "incomplete",
+  ).length;
+  const completedCount = tasks.filter(
+    (t: Task) => t.status === "completed",
+  ).length;
+  const archivedCount = tasks.filter(
+    (t: Task) => t.status === "archived",
+  ).length;
 
   // ── Loading state ─────────────────────────────────────────────
   const [isSaving, setIsSaving] = useState(false);
@@ -72,7 +211,6 @@ export default function HomeScreen() {
   const [confirmConfig, setConfirmConfig] = useState({
     title: "",
     message: "",
-    // 🔥 Add "error" to the allowed types
     type: "save" as "save" | "delete" | "error",
     onConfirm: () => {},
   });
@@ -100,9 +238,8 @@ export default function HomeScreen() {
   const [editClassDropdownOpen, setEditClassDropdownOpen] = useState(false);
   const [editSubtaskInput, setEditSubtaskInput] = useState("");
 
-  // Robust helper to extract and validate class icons from any property format
   const getClassIcon = (subjectName: string) => {
-    const found = classes.find((c) => c.name === subjectName);
+    const found = classes.find((c: ClassOption) => c.name === subjectName);
     return found?.icon || "fa-bookmark";
   };
 
@@ -127,12 +264,36 @@ export default function HomeScreen() {
     return "normal";
   };
 
+  const getUrgencyCardStyle = (
+    urgency: "late" | "today" | "dueSoon" | "normal",
+  ) => {
+    if (urgency === "late" || urgency === "today") {
+      return {
+        borderLeftWidth: 4,
+        borderLeftColor: theme.danger,
+        backgroundColor: isDarkMode ? "#2a1215" : "#fff5f5",
+      };
+    }
+    if (urgency === "dueSoon") {
+      return {
+        borderLeftWidth: 4,
+        borderLeftColor: theme.warning,
+        backgroundColor: isDarkMode ? "#2b210e" : "#fffbeb",
+      };
+    }
+    return {
+      backgroundColor: theme.cardBg,
+      borderColor: theme.borderLight,
+    };
+  };
+
   const openAddModal = () => {
     if (activeClasses.length > 0) setSelectedClass(activeClasses[0]);
     setNewTitle("");
     setNewDescription("");
     setNewDueDate("");
     setModalSubtasks([]);
+    setSubtaskInput("");
     setIsClassDropdownOpen(false);
     setAddModalVisible(true);
   };
@@ -162,13 +323,12 @@ export default function HomeScreen() {
     setModalSubtasks((prev) => prev.filter((s) => s.id !== id));
 
   const handleSaveNewTask = () => {
-    // 🔥 Trigger the error modal if title is blank
     if (!newTitle.trim()) {
       setConfirmConfig({
         title: "Missing Task Name",
         message: "Please enter a task name before saving.",
         type: "error",
-        onConfirm: () => setConfirmModalVisible(false), // Just closes the modal
+        onConfirm: () => setConfirmModalVisible(false),
       });
       setConfirmModalVisible(true);
       return;
@@ -233,7 +393,6 @@ export default function HomeScreen() {
   const promptSaveEditedTask = () => {
     if (!editingTask) return;
 
-    // 🔥 Add this check right here
     if (!editingTask.title.trim()) {
       setConfirmConfig({
         title: "Missing Task Name",
@@ -242,10 +401,9 @@ export default function HomeScreen() {
         onConfirm: () => setConfirmModalVisible(false),
       });
       setConfirmModalVisible(true);
-      return; // Stops the function so the "Save Changes" modal doesn't appear
+      return;
     }
 
-    // Your original save confirmation logic
     setConfirmConfig({
       title: "Save Changes",
       message:
@@ -283,8 +441,8 @@ export default function HomeScreen() {
   };
 
   const incompleteTasks = tasks
-    .filter((t) => t.status === "incomplete")
-    .sort((a, b) => {
+    .filter((t: Task) => t.status === "incomplete")
+    .sort((a: Task, b: Task) => {
       const urgencyA = getTaskUrgency(a.dueDate);
       const urgencyB = getTaskUrgency(b.dueDate);
       if (urgencyA === "late" && urgencyB !== "late") return -1;
@@ -297,229 +455,421 @@ export default function HomeScreen() {
     });
 
   return (
-    <View style={S.screen}>
-      <ScrollView contentContainerStyle={S.scroll}>
+    <View style={[S.screen, { backgroundColor: theme.pageBg }]}>
+      <ScrollView contentContainerStyle={S.scroll} nestedScrollEnabled={true}>
         {/* ── 1. Clean Instagram-Style App Header ── */}
-        <View style={styles.instaHeader}>
+        <View
+          style={[
+            styles.instaHeader,
+            { backgroundColor: theme.cardBg, borderColor: theme.borderLight },
+          ]}
+        >
           <View style={styles.instaBrandGroup}>
-            <View style={styles.instaIconContainer}>
+            <View
+              style={[
+                styles.instaIconContainer,
+                { backgroundColor: theme.primaryLight },
+              ]}
+            >
               <FaIcon
                 fa="fa-graduation-cap"
                 emoji="🎓"
                 size={18}
-                color={Colors.primary}
+                color={theme.primary}
               />
             </View>
-            <Text style={styles.instaAppName}>Assignment Tracker</Text>
-          </View>
-        </View>
-
-        {/* ── 2. Separate Welcome Back Greeting Card ── */}
-        <View style={styles.welcomeCard}>
-          <Text style={styles.instaGreeting}>
-            Welcome,{" "}
-            <Text style={styles.instaNameHighlight}>{displayName}</Text>!
-          </Text>
-          <Text style={styles.instaSubtext}>
-            Here's your academic activity overview.
-          </Text>
-        </View>
-
-        {/* ── Summary Section (Classes card uses graduation-cap) ── */}
-        <Text style={S.sectionHeaderFirst}>Summary</Text>
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <FaIcon
-              fa="fa-hourglass-half"
-              emoji="⏳"
-              size={18}
-              color={Colors.warning}
-            />
-            <Text style={styles.statNumber}>{incompleteCount}</Text>
-            <Text style={styles.statLabel}>Incomplete</Text>
-          </View>
-          <View style={styles.statCard}>
-            <FaIcon
-              fa="fa-circle-check"
-              emoji="✅"
-              size={18}
-              color={Colors.success}
-            />
-            <Text style={styles.statNumber}>{completedCount}</Text>
-            <Text style={styles.statLabel}>Completed</Text>
-          </View>
-          <View style={styles.statCard}>
-            <FaIcon
-              fa="fa-box-archive"
-              emoji="📦"
-              size={18}
-              color={Colors.textSecondary}
-            />
-            <Text style={styles.statNumber}>{archivedCount}</Text>
-            <Text style={styles.statLabel}>Archived</Text>
-          </View>
-          <View style={styles.statCard}>
-            <FaIcon
-              fa="fa-graduation-cap"
-              emoji="🎓"
-              size={18}
-              color={Colors.primary}
-            />
-            <Text style={styles.statNumber}>{activeClasses.length}</Text>
-            <Text style={styles.statLabel}>Classes</Text>
-          </View>
-        </View>
-
-        {/* ── Incomplete tasks card ── */}
-        <Text style={[S.sectionHeader, { marginTop: 24 }]}>
-          Incomplete Assignments
-        </Text>
-        <View style={[S.card, { marginBottom: 16 }]}>
-          <View style={[S.row, { marginBottom: 12, gap: 6 }]}>
-            <FaIcon
-              fa="fa-clipboard-list"
-              emoji="📋"
-              size={16}
-              color={Colors.primary}
-            />
-            <Text style={[S.sectionHeaderFirst, { margin: 0 }]}>
-              Pending Tasks ({incompleteTasks.length})
+            <Text style={[styles.instaAppName, { color: theme.textPrimary }]}>
+              Assignment Tracker
             </Text>
           </View>
+        </View>
 
-          {incompleteTasks.length === 0 ? (
-            <Text style={S.emptyText}>
-              🎉 All caught up! No incomplete assignments.
+        {isLoading ? (
+          <HomeSkeleton theme={theme} />
+        ) : (
+          <>
+            {/* ── 2. Separate Welcome Back Greeting Card ── */}
+            <View
+              style={[
+                styles.welcomeCard,
+                {
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.borderLight,
+                },
+              ]}
+            >
+              <Text
+                style={[styles.instaGreeting, { color: theme.textPrimary }]}
+              >
+                Welcome,{" "}
+                <Text
+                  style={[styles.instaNameHighlight, { color: theme.primary }]}
+                >
+                  {displayName}
+                </Text>
+                !
+              </Text>
+              <Text
+                style={[styles.instaSubtext, { color: theme.textSecondary }]}
+              >
+                Here's your academic activity overview.
+              </Text>
+            </View>
+
+            {/* ── Summary Section ── */}
+            <Text style={[S.sectionHeaderFirst, { color: theme.textPrimary }]}>
+              Summary
             </Text>
-          ) : (
-            incompleteTasks.map((task) => {
-              const urgency = getTaskUrgency(task.dueDate);
-              const isLate = urgency === "late";
-              const isToday = urgency === "today";
-              const isDueSoon = urgency === "dueSoon";
+            <View style={styles.statsRow}>
+              <View
+                style={[
+                  styles.statCard,
+                  {
+                    backgroundColor: theme.cardBg,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
+              >
+                <FaIcon
+                  fa="fa-hourglass-half"
+                  emoji="⏳"
+                  size={18}
+                  color={theme.warning}
+                />
+                <Text style={[styles.statNumber, { color: theme.textPrimary }]}>
+                  {incompleteCount}
+                </Text>
+                <Text
+                  style={[styles.statLabel, { color: theme.textSecondary }]}
+                >
+                  Incomplete
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.statCard,
+                  {
+                    backgroundColor: theme.cardBg,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
+              >
+                <FaIcon
+                  fa="fa-circle-check"
+                  emoji="✅"
+                  size={18}
+                  color={theme.success}
+                />
+                <Text style={[styles.statNumber, { color: theme.textPrimary }]}>
+                  {completedCount}
+                </Text>
+                <Text
+                  style={[styles.statLabel, { color: theme.textSecondary }]}
+                >
+                  Completed
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.statCard,
+                  {
+                    backgroundColor: theme.cardBg,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
+              >
+                <FaIcon
+                  fa="fa-box-archive"
+                  emoji="📦"
+                  size={18}
+                  color={theme.textSecondary}
+                />
+                <Text style={[styles.statNumber, { color: theme.textPrimary }]}>
+                  {archivedCount}
+                </Text>
+                <Text
+                  style={[styles.statLabel, { color: theme.textSecondary }]}
+                >
+                  Archived
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.statCard,
+                  {
+                    backgroundColor: theme.cardBg,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
+              >
+                <FaIcon
+                  fa="fa-graduation-cap"
+                  emoji="🎓"
+                  size={18}
+                  color={theme.primary}
+                />
+                <Text style={[styles.statNumber, { color: theme.textPrimary }]}>
+                  {activeClasses.length}
+                </Text>
+                <Text
+                  style={[styles.statLabel, { color: theme.textSecondary }]}
+                >
+                  Classes
+                </Text>
+              </View>
+            </View>
 
-              return (
-                <View
-                  key={task.id}
+            {/* ── Incomplete tasks card ── */}
+            <Text
+              style={[
+                S.sectionHeader,
+                { marginTop: 24, color: theme.textPrimary },
+              ]}
+            >
+              Incomplete Assignments
+            </Text>
+            <View
+              style={[
+                S.card,
+                {
+                  marginBottom: 16,
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.borderLight,
+                },
+              ]}
+            >
+              <View style={[S.row, { marginBottom: 12, gap: 6 }]}>
+                <FaIcon
+                  fa="fa-clipboard-list"
+                  emoji="📋"
+                  size={16}
+                  color={theme.primary}
+                />
+                <Text
                   style={[
-                    S.taskCard,
-                    isLate && styles.cardLate,
-                    isToday && styles.cardToday,
-                    isDueSoon && styles.cardDueSoon,
-                    { flexDirection: "column", alignItems: "stretch" },
+                    S.sectionHeaderFirst,
+                    { margin: 0, color: theme.textPrimary },
                   ]}
                 >
-                  <TouchableOpacity
-                    style={{ flexDirection: "row", alignItems: "center" }}
-                    onPress={() => openTaskDetail(task)}
-                    activeOpacity={0.75}
-                  >
-                    {/* Outline Checkbox */}
-                    <TouchableOpacity
-                      style={{ marginRight: 10 }}
-                      onPress={(e) => {
-                        e.stopPropagation();
-                        toggleTaskStatus(task.id, task.status);
-                      }}
+                  Pending Tasks ({incompleteTasks.length})
+                </Text>
+              </View>
+
+              {incompleteTasks.length === 0 ? (
+                <Text style={[S.emptyText, { color: theme.textSecondary }]}>
+                  🎉 All caught up! No incomplete assignments.
+                </Text>
+              ) : (
+                incompleteTasks.map((task: Task) => {
+                  const urgency = getTaskUrgency(task.dueDate);
+                  const isLate = urgency === "late";
+                  const isToday = urgency === "today";
+                  const isDueSoon = urgency === "dueSoon";
+
+                  return (
+                    <View
+                      key={task.id}
+                      style={[
+                        S.taskCard,
+                        {
+                          backgroundColor: theme.cardBg,
+                          borderColor: theme.borderLight,
+                        },
+                        getUrgencyCardStyle(urgency),
+                        { flexDirection: "column", alignItems: "stretch" },
+                      ]}
                     >
-                      <FaIcon
-                        fa="fa-square"
-                        emoji="⬜"
-                        size={18}
-                        color={
-                          isLate || isToday
-                            ? Colors.danger
-                            : isDueSoon
-                              ? Colors.warning
-                              : Colors.textMuted
-                        }
-                      />
-                    </TouchableOpacity>
-
-                    <View style={{ flex: 1, marginRight: 8 }}>
-                      <Text style={S.taskTitle} numberOfLines={2}>
-                        {task.title}
-                      </Text>
-                      <Text style={S.taskSubject} numberOfLines={1}>
-                        {task.subject}
-                      </Text>
-                    </View>
-
-                    <View style={{ alignItems: "flex-end" }}>
-                      <View style={styles.deadlineBadgeRow}>
-                        {isLate && (
-                          <View style={styles.badgeLate}>
-                            <Text style={styles.badgeLateText}>LATE</Text>
-                          </View>
-                        )}
-                        {isToday && (
-                          <View style={styles.badgeToday}>
-                            <Text style={styles.badgeTodayText}>TODAY</Text>
-                          </View>
-                        )}
-                        {isDueSoon && (
-                          <View style={styles.badgeDueSoon}>
-                            <Text style={styles.badgeDueSoonText}>
-                              DUE SOON
-                            </Text>
-                          </View>
-                        )}
-                        <Text
-                          style={[
-                            S.taskDate,
-                            (isLate || isToday) && { color: Colors.danger },
-                          ]}
-                        >
-                          {isToday ? "" : task.dueDate}
-                        </Text>
-                      </View>
-                      <Text style={S.taskInstructor} numberOfLines={1}>
-                        {task.instructor}
-                      </Text>
-                    </View>
-                  </TouchableOpacity>
-
-                  {/* Render Subtasks directly on the task card with functional checkboxes */}
-                  {task.subtasks && task.subtasks.length > 0 && (
-                    <View style={styles.subtaskInlineContainer}>
-                      {task.subtasks.map((sub) => (
+                      <TouchableOpacity
+                        style={{ flexDirection: "row", alignItems: "center" }}
+                        onPress={() => openTaskDetail(task)}
+                        activeOpacity={0.75}
+                      >
+                        {/* Outline Checkbox */}
                         <TouchableOpacity
-                          key={sub.id}
-                          style={styles.subtaskInlineItem}
-                          onPress={() => toggleSubtaskStatus(task.id, sub.id)}
-                          activeOpacity={0.7}
+                          style={{ marginRight: 10 }}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            toggleTaskStatus(task.id, task.status);
+                          }}
                         >
                           <FaIcon
-                            fa={sub.completed ? "fa-square-check" : "fa-square"}
-                            emoji={sub.completed ? "☑️" : "⬜"}
-                            size={14}
+                            fa="fa-square"
+                            emoji="⬜"
+                            size={18}
                             color={
-                              sub.completed ? Colors.success : Colors.textMuted
+                              isLate || isToday
+                                ? theme.danger
+                                : isDueSoon
+                                  ? theme.warning
+                                  : theme.textMuted
                             }
                           />
+                        </TouchableOpacity>
+
+                        <View style={{ flex: 1, marginRight: 8 }}>
+                          <Text
+                            style={[S.taskTitle, { color: theme.textPrimary }]}
+                            numberOfLines={2}
+                          >
+                            {task.title}
+                          </Text>
                           <Text
                             style={[
-                              styles.subtaskInlineText,
-                              sub.completed && styles.subtaskInlineTextDone,
+                              S.taskSubject,
+                              { color: theme.textSecondary },
                             ]}
                             numberOfLines={1}
                           >
-                            {sub.title}
+                            {task.subject}
                           </Text>
-                        </TouchableOpacity>
-                      ))}
+                        </View>
+
+                        <View style={{ alignItems: "flex-end" }}>
+                          <View style={styles.deadlineBadgeRow}>
+                            {isLate && (
+                              <View
+                                style={[
+                                  styles.badgeLate,
+                                  isDarkMode && {
+                                    backgroundColor: "#451a1f",
+                                    borderColor: "#7f1d1d",
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.badgeLateText,
+                                    isDarkMode && { color: "#fca5a5" },
+                                  ]}
+                                >
+                                  LATE
+                                </Text>
+                              </View>
+                            )}
+                            {isToday && (
+                              <View
+                                style={[
+                                  styles.badgeToday,
+                                  isDarkMode && {
+                                    backgroundColor: "#451a1f",
+                                    borderColor: "#7f1d1d",
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.badgeTodayText,
+                                    isDarkMode && { color: "#fca5a5" },
+                                  ]}
+                                >
+                                  TODAY
+                                </Text>
+                              </View>
+                            )}
+                            {isDueSoon && (
+                              <View
+                                style={[
+                                  styles.badgeDueSoon,
+                                  isDarkMode && {
+                                    backgroundColor: "#452c08",
+                                    borderColor: "#78350f",
+                                  },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.badgeDueSoonText,
+                                    isDarkMode && { color: "#fcd34d" },
+                                  ]}
+                                >
+                                  DUE SOON
+                                </Text>
+                              </View>
+                            )}
+                            <Text
+                              style={[
+                                S.taskDate,
+                                { color: theme.textSecondary },
+                                (isLate || isToday) && {
+                                  color: isDarkMode ? "#fca5a5" : theme.danger,
+                                },
+                              ]}
+                            >
+                              {isToday ? "" : task.dueDate}
+                            </Text>
+                          </View>
+                          <Text
+                            style={[
+                              S.taskInstructor,
+                              { color: theme.textSecondary },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {task.instructor}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+
+                      {/* Render Subtasks directly on the task card with functional checkboxes */}
+                      {task.subtasks && task.subtasks.length > 0 && (
+                        <View
+                          style={[
+                            styles.subtaskInlineContainer,
+                            { borderTopColor: theme.borderLight },
+                          ]}
+                        >
+                          {task.subtasks.map((sub: Subtask) => (
+                            <TouchableOpacity
+                              key={sub.id}
+                              style={styles.subtaskInlineItem}
+                              onPress={() =>
+                                toggleSubtaskStatus(task.id, sub.id)
+                              }
+                              activeOpacity={0.7}
+                            >
+                              <FaIcon
+                                fa={
+                                  sub.completed
+                                    ? "fa-square-check"
+                                    : "fa-square"
+                                }
+                                emoji={sub.completed ? "☑️" : "⬜"}
+                                size={14}
+                                color={
+                                  sub.completed
+                                    ? theme.success
+                                    : theme.textMuted
+                                }
+                              />
+                              <Text
+                                style={[
+                                  styles.subtaskInlineText,
+                                  { color: theme.textPrimary },
+                                  sub.completed && [
+                                    styles.subtaskInlineTextDone,
+                                    { color: theme.textMuted },
+                                  ],
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {sub.title}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
                     </View>
-                  )}
-                </View>
-              );
-            })
-          )}
-        </View>
+                  );
+                })
+              )}
+            </View>
+          </>
+        )}
       </ScrollView>
 
       {/* ── FAB ── */}
       <TouchableOpacity
-        style={S.fab}
+        style={[S.fab, { backgroundColor: theme.primary }]}
         onPress={openAddModal}
         activeOpacity={0.85}
       >
@@ -532,23 +882,51 @@ export default function HomeScreen() {
       {/* ══ Modal 1: Add Assignment ══ */}
       <Modal visible={addModalVisible} transparent animationType="fade">
         <View style={S.modalOverlay}>
-          <View style={S.modalCard}>
-            <Text style={S.modalTitle}>Add New Assignment</Text>
+          <View
+            style={[
+              S.modalCard,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderLight,
+                borderWidth: 1,
+              },
+            ]}
+          >
+            <Text style={[S.modalTitle, { color: theme.textPrimary }]}>
+              Add New Assignment
+            </Text>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={S.fieldLabel}>Task Name *</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Task Name *
+              </Text>
               <TextInput
-                style={S.input}
+                style={[
+                  S.input,
+                  {
+                    backgroundColor: theme.inputBg,
+                    color: theme.textPrimary,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
                 placeholder="e.g. Activity 4 – DB Triggers"
                 value={newTitle}
                 onChangeText={setNewTitle}
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={theme.textMuted}
               />
 
-              <Text style={S.fieldLabel}>Class / Subject *</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Class / Subject *
+              </Text>
               <View style={{ position: "relative", zIndex: 50 }}>
                 <TouchableOpacity
-                  style={styles.dropdownSelectButton}
+                  style={[
+                    styles.dropdownSelectButton,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   onPress={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
                 >
                   <View
@@ -558,9 +936,14 @@ export default function HomeScreen() {
                       fa={getObjectIcon(selectedClass)}
                       emoji="📚"
                       size={16}
-                      color={Colors.primary}
+                      color={theme.primary}
                     />
-                    <Text style={styles.dropdownSelectText}>
+                    <Text
+                      style={[
+                        styles.dropdownSelectText,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
                       {selectedClass ? selectedClass.name : "Select a class..."}
                     </Text>
                   </View>
@@ -570,19 +953,29 @@ export default function HomeScreen() {
                     }
                     emoji="▼"
                     size={12}
-                    color={Colors.textSecondary}
+                    color={theme.textSecondary}
                   />
                 </TouchableOpacity>
 
                 {isClassDropdownOpen && (
-                  <View style={styles.dropdownListContainer}>
+                  <View
+                    style={[
+                      styles.dropdownListContainer,
+                      {
+                        backgroundColor: theme.cardBg,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
+                  >
                     {activeClasses.map((cls) => (
                       <TouchableOpacity
                         key={cls.id}
                         style={[
                           styles.dropdownItem,
-                          selectedClass.id === cls.id &&
-                            styles.dropdownItemSelected,
+                          { borderBottomColor: theme.borderLight },
+                          selectedClass.id === cls.id && {
+                            backgroundColor: theme.primaryLight,
+                          },
                         ]}
                         onPress={() => {
                           setSelectedClass(cls);
@@ -601,15 +994,18 @@ export default function HomeScreen() {
                             size={16}
                             color={
                               selectedClass.id === cls.id
-                                ? Colors.primary
-                                : Colors.textSecondary
+                                ? theme.primary
+                                : theme.textSecondary
                             }
                           />
                           <Text
                             style={[
                               styles.dropdownItemText,
-                              selectedClass.id === cls.id &&
-                                styles.dropdownItemTextSelected,
+                              { color: theme.textPrimary },
+                              selectedClass.id === cls.id && {
+                                fontWeight: "bold",
+                                color: theme.primary,
+                              },
                             ]}
                           >
                             {cls.name}
@@ -621,34 +1017,54 @@ export default function HomeScreen() {
                 )}
               </View>
 
-              <Text style={S.instructorInfo}>
+              <Text style={[S.instructorInfo, { color: theme.textSecondary }]}>
                 Instructor:{" "}
-                <Text style={{ fontWeight: "bold" }}>
+                <Text style={{ fontWeight: "bold", color: theme.textPrimary }}>
                   {selectedClass.instructor}
                 </Text>
               </Text>
 
-              <Text style={S.fieldLabel}>Description (Optional)</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Description (Optional)
+              </Text>
               <TextInput
-                style={S.inputLarge}
+                style={[
+                  S.inputLarge,
+                  {
+                    backgroundColor: theme.inputBg,
+                    color: theme.textPrimary,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
                 placeholder="Add details, instructions, or notes…"
                 value={newDescription}
                 onChangeText={setNewDescription}
                 multiline
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={theme.textMuted}
               />
 
-              <Text style={S.fieldLabel}>Subtasks (Optional)</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Subtasks (Optional)
+              </Text>
               <View style={[S.row, { gap: 8, marginBottom: 8 }]}>
                 <TextInput
-                  style={[S.input, { flex: 1, marginBottom: 0 }]}
+                  style={[
+                    S.input,
+                    {
+                      flex: 1,
+                      marginBottom: 0,
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   placeholder="Add a subtask…"
                   value={subtaskInput}
                   onChangeText={setSubtaskInput}
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={theme.textMuted}
                 />
                 <TouchableOpacity
-                  style={S.addSubtaskBtn}
+                  style={[S.addSubtaskBtn, { backgroundColor: theme.primary }]}
                   onPress={handleAddSubtask}
                 >
                   <Text style={S.btnPrimaryText}>Add</Text>
@@ -656,7 +1072,16 @@ export default function HomeScreen() {
               </View>
 
               {modalSubtasks.map((sub) => (
-                <View key={sub.id} style={S.subtaskChip}>
+                <View
+                  key={sub.id}
+                  style={[
+                    S.subtaskChip,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
+                >
                   <TouchableOpacity
                     style={[S.row, { flex: 1, alignItems: "center" }]}
                     onPress={() => handleToggleAddSubtask(sub.id)}
@@ -666,13 +1091,17 @@ export default function HomeScreen() {
                       fa={sub.completed ? "fa-square-check" : "fa-square"}
                       emoji={sub.completed ? "☑️" : "⬜"}
                       size={14}
-                      color={sub.completed ? Colors.success : Colors.textMuted}
+                      color={sub.completed ? theme.success : theme.textMuted}
                     />
 
                     <Text
                       style={[
                         S.subtaskText,
-                        sub.completed && S.subtaskTextDone,
+                        { color: theme.textPrimary },
+                        sub.completed && [
+                          S.subtaskTextDone,
+                          { color: theme.textMuted },
+                        ],
                         { flex: 1, marginLeft: 8 },
                       ]}
                       numberOfLines={1}
@@ -686,21 +1115,32 @@ export default function HomeScreen() {
                       fa="fa-xmark"
                       emoji=""
                       size={16}
-                      color={Colors.danger}
+                      color={theme.danger}
                     />
                   </TouchableOpacity>
                 </View>
               ))}
 
-              <Text style={S.fieldLabel}>Deadline *</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Deadline *
+              </Text>
               <View style={styles.dateInputContainer}>
                 <TextInput
                   ref={addDateInputRef}
-                  style={[styles.styledDateInput, { flex: 1, marginBottom: 0 }]}
+                  style={[
+                    styles.styledDateInput,
+                    {
+                      flex: 1,
+                      marginBottom: 0,
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   placeholder="YYYY-MM-DD"
                   value={newDueDate}
                   onChangeText={setNewDueDate}
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={theme.textMuted}
                   {...(Platform.OS === "web" ? ({ type: "date" } as any) : {})}
                 />
                 {Platform.OS === "web" && (
@@ -720,7 +1160,13 @@ export default function HomeScreen() {
                   />
                 )}
                 <TouchableOpacity
-                  style={styles.calendarIconButton}
+                  style={[
+                    styles.calendarIconButton,
+                    {
+                      backgroundColor: theme.primaryLight,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   onPress={() => {
                     if (Platform.OS === "web") {
                       if (addDateInputRef.current) {
@@ -737,7 +1183,7 @@ export default function HomeScreen() {
                     fa="fa-calendar-days"
                     emoji="📅"
                     size={18}
-                    color={Colors.primary}
+                    color={theme.primary}
                   />
                 </TouchableOpacity>
               </View>
@@ -754,13 +1200,17 @@ export default function HomeScreen() {
                 ]}
               >
                 <TouchableOpacity
-                  style={S.btnCancel}
+                  style={[S.btnCancel, { backgroundColor: theme.inputBg }]}
                   onPress={() => setAddModalVisible(false)}
                 >
-                  <Text style={S.btnCancelText}>Cancel</Text>
+                  <Text
+                    style={[S.btnCancelText, { color: theme.textSecondary }]}
+                  >
+                    Cancel
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={S.btnPrimary}
+                  style={[S.btnPrimary, { backgroundColor: theme.primary }]}
                   onPress={handleSaveNewTask}
                 >
                   <Text style={S.btnPrimaryText}>Save Assignment</Text>
@@ -775,24 +1225,52 @@ export default function HomeScreen() {
       <Modal visible={editModalVisible} transparent animationType="fade">
         <View style={S.modalOverlay}>
           {editingTask && (
-            <View style={S.modalCard}>
-              <Text style={S.modalTitle}>Task Details & Editing</Text>
+            <View
+              style={[
+                S.modalCard,
+                {
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.borderLight,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <Text style={[S.modalTitle, { color: theme.textPrimary }]}>
+                Task Details & Editing
+              </Text>
 
               <ScrollView showsVerticalScrollIndicator={false}>
-                <Text style={S.fieldLabel}>Task Name</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Task Name
+                </Text>
                 <TextInput
-                  style={S.input}
+                  style={[
+                    S.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   value={editingTask.title}
                   onChangeText={(t) =>
                     setEditingTask({ ...editingTask, title: t })
                   }
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={theme.textMuted}
                 />
 
-                <Text style={S.fieldLabel}>Class / Subject</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Class / Subject
+                </Text>
                 <View style={{ position: "relative", zIndex: 50 }}>
                   <TouchableOpacity
-                    style={styles.dropdownSelectButton}
+                    style={[
+                      styles.dropdownSelectButton,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
                     onPress={() =>
                       setEditClassDropdownOpen(!editClassDropdownOpen)
                     }
@@ -804,9 +1282,14 @@ export default function HomeScreen() {
                         fa={getClassIcon(editingTask.subject)}
                         emoji="📚"
                         size={16}
-                        color={Colors.primary}
+                        color={theme.primary}
                       />
-                      <Text style={styles.dropdownSelectText}>
+                      <Text
+                        style={[
+                          styles.dropdownSelectText,
+                          { color: theme.textPrimary },
+                        ]}
+                      >
                         {editingTask.subject || "Select a class..."}
                       </Text>
                     </View>
@@ -818,19 +1301,29 @@ export default function HomeScreen() {
                       }
                       emoji="▼"
                       size={12}
-                      color={Colors.textSecondary}
+                      color={theme.textSecondary}
                     />
                   </TouchableOpacity>
 
                   {editClassDropdownOpen && (
-                    <View style={styles.dropdownListContainer}>
+                    <View
+                      style={[
+                        styles.dropdownListContainer,
+                        {
+                          backgroundColor: theme.cardBg,
+                          borderColor: theme.borderLight,
+                        },
+                      ]}
+                    >
                       {activeClasses.map((cls) => (
                         <TouchableOpacity
                           key={cls.id}
                           style={[
                             styles.dropdownItem,
-                            editingTask.subject === cls.name &&
-                              styles.dropdownItemSelected,
+                            { borderBottomColor: theme.borderLight },
+                            editingTask.subject === cls.name && {
+                              backgroundColor: theme.primaryLight,
+                            },
                           ]}
                           onPress={() => {
                             setEditingTask({
@@ -853,15 +1346,18 @@ export default function HomeScreen() {
                               size={16}
                               color={
                                 editingTask.subject === cls.name
-                                  ? Colors.primary
-                                  : Colors.textSecondary
+                                  ? theme.primary
+                                  : theme.textSecondary
                               }
                             />
                             <Text
                               style={[
                                 styles.dropdownItemText,
-                                editingTask.subject === cls.name &&
-                                  styles.dropdownItemTextSelected,
+                                { color: theme.textPrimary },
+                                editingTask.subject === cls.name && {
+                                  fontWeight: "bold",
+                                  color: theme.primary,
+                                },
                               ]}
                             >
                               {cls.name}
@@ -873,35 +1369,62 @@ export default function HomeScreen() {
                   )}
                 </View>
 
-                <Text style={S.instructorInfo}>
+                <Text
+                  style={[S.instructorInfo, { color: theme.textSecondary }]}
+                >
                   Instructor:{" "}
-                  <Text style={{ fontWeight: "bold" }}>
+                  <Text
+                    style={{ fontWeight: "bold", color: theme.textPrimary }}
+                  >
                     {editingTask.instructor}
                   </Text>
                 </Text>
 
-                <Text style={S.fieldLabel}>Description</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Description
+                </Text>
                 <TextInput
-                  style={S.inputLarge}
+                  style={[
+                    S.inputLarge,
+                    {
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   value={editingTask.description || ""}
                   onChangeText={(t) =>
                     setEditingTask({ ...editingTask, description: t })
                   }
                   multiline
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={theme.textMuted}
                 />
 
-                <Text style={S.fieldLabel}>Subtasks</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Subtasks
+                </Text>
                 <View style={[S.row, { gap: 8, marginBottom: 8 }]}>
                   <TextInput
-                    style={[S.input, { flex: 1, marginBottom: 0 }]}
+                    style={[
+                      S.input,
+                      {
+                        flex: 1,
+                        marginBottom: 0,
+                        backgroundColor: theme.inputBg,
+                        color: theme.textPrimary,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
                     placeholder="Add a subtask…"
                     value={editSubtaskInput}
                     onChangeText={setEditSubtaskInput}
-                    placeholderTextColor={Colors.textMuted}
+                    placeholderTextColor={theme.textMuted}
                   />
                   <TouchableOpacity
-                    style={S.addSubtaskBtn}
+                    style={[
+                      S.addSubtaskBtn,
+                      { backgroundColor: theme.primary },
+                    ]}
                     onPress={handleAddEditSubtask}
                   >
                     <Text style={S.btnPrimaryText}>Add</Text>
@@ -909,7 +1432,16 @@ export default function HomeScreen() {
                 </View>
 
                 {editingTask.subtasks.map((sub) => (
-                  <View key={sub.id} style={S.subtaskChip}>
+                  <View
+                    key={sub.id}
+                    style={[
+                      S.subtaskChip,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
+                  >
                     <TouchableOpacity
                       style={[S.row, { flex: 1, alignItems: "center" }]}
                       onPress={() => handleToggleSubtaskCompletion(sub.id)}
@@ -919,38 +1451,59 @@ export default function HomeScreen() {
                         fa={sub.completed ? "fa-square-check" : "fa-square"}
                         emoji={sub.completed ? "☑️" : "⬜"}
                         size={14}
-                        color={
-                          sub.completed ? Colors.success : Colors.textMuted
-                        }
+                        color={sub.completed ? theme.success : theme.textMuted}
                       />
 
                       <Text
                         style={[
                           S.subtaskText,
-                          sub.completed && S.subtaskTextDone,
-                          { marginLeft: 8 },
+                          { color: theme.textPrimary },
+                          sub.completed && [
+                            S.subtaskTextDone,
+                            { color: theme.textMuted },
+                          ],
+                          { flex: 1, marginLeft: 8 },
                         ]}
                         numberOfLines={1}
                       >
                         {sub.title}
                       </Text>
                     </TouchableOpacity>
+
+                    <TouchableOpacity
+                      onPress={() => handleRemoveEditSubtask(sub.id)}
+                    >
+                      <FaIcon
+                        fa="fa-xmark"
+                        emoji=""
+                        size={16}
+                        color={theme.danger}
+                      />
+                    </TouchableOpacity>
                   </View>
                 ))}
 
-                <Text style={S.fieldLabel}>Deadline</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Deadline
+                </Text>
                 <View style={styles.dateInputContainer}>
                   <TextInput
                     ref={editDateInputRef}
                     style={[
                       styles.styledDateInput,
-                      { flex: 1, marginBottom: 0 },
+                      {
+                        flex: 1,
+                        marginBottom: 0,
+                        backgroundColor: theme.inputBg,
+                        color: theme.textPrimary,
+                        borderColor: theme.borderLight,
+                      },
                     ]}
                     value={editingTask.dueDate}
                     onChangeText={(t) =>
                       setEditingTask({ ...editingTask, dueDate: t })
                     }
-                    placeholderTextColor={Colors.textMuted}
+                    placeholderTextColor={theme.textMuted}
                     {...(Platform.OS === "web"
                       ? ({ type: "date" } as any)
                       : {})}
@@ -977,7 +1530,13 @@ export default function HomeScreen() {
                     />
                   )}
                   <TouchableOpacity
-                    style={styles.calendarIconButton}
+                    style={[
+                      styles.calendarIconButton,
+                      {
+                        backgroundColor: theme.primaryLight,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
                     onPress={() => {
                       if (Platform.OS === "web") {
                         if (editDateInputRef.current) {
@@ -994,7 +1553,7 @@ export default function HomeScreen() {
                       fa="fa-calendar-days"
                       emoji="📅"
                       size={18}
-                      color={Colors.primary}
+                      color={theme.primary}
                     />
                   </TouchableOpacity>
                 </View>
@@ -1006,20 +1565,27 @@ export default function HomeScreen() {
                   ]}
                 >
                   <TouchableOpacity
-                    style={S.btnDanger}
+                    style={[S.btnDanger, { backgroundColor: theme.danger }]}
                     onPress={promptDeleteTask}
                   >
                     <Text style={S.btnWhiteText}>Delete</Text>
                   </TouchableOpacity>
                   <View style={[S.row, { gap: 10 }]}>
                     <TouchableOpacity
-                      style={S.btnCancel}
+                      style={[S.btnCancel, { backgroundColor: theme.inputBg }]}
                       onPress={() => setEditModalVisible(false)}
                     >
-                      <Text style={S.btnCancelText}>Cancel</Text>
+                      <Text
+                        style={[
+                          S.btnCancelText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        Cancel
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={S.btnPrimary}
+                      style={[S.btnPrimary, { backgroundColor: theme.primary }]}
                       onPress={promptSaveEditedTask}
                     >
                       <Text style={S.btnPrimaryText}>Save</Text>
@@ -1033,7 +1599,6 @@ export default function HomeScreen() {
       </Modal>
 
       {/* ══ Confirmation Modal Overlay ══ */}
-      {/* ══ Confirmation Modal Overlay ══ */}
       <Modal
         visible={confirmModalVisible}
         transparent
@@ -1041,9 +1606,23 @@ export default function HomeScreen() {
         statusBarTranslucent
       >
         <View style={styles.confirmModalOverlay}>
-          <View style={styles.confirmCard}>
-            <Text style={styles.confirmTitle}>{confirmConfig.title}</Text>
-            <Text style={styles.confirmMessage}>{confirmConfig.message}</Text>
+          <View
+            style={[
+              styles.confirmCard,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderLight,
+              },
+            ]}
+          >
+            <Text style={[styles.confirmTitle, { color: theme.textPrimary }]}>
+              {confirmConfig.title}
+            </Text>
+            <Text
+              style={[styles.confirmMessage, { color: theme.textSecondary }]}
+            >
+              {confirmConfig.message}
+            </Text>
 
             <View
               style={[
@@ -1051,24 +1630,32 @@ export default function HomeScreen() {
                 { justifyContent: "flex-end", gap: 10, marginTop: 16 },
               ]}
             >
-              {/* 🔥 Hide Cancel button if it's an error */}
               {confirmConfig.type !== "error" && (
                 <TouchableOpacity
-                  style={S.btnCancel}
+                  style={[S.btnCancel, { backgroundColor: theme.inputBg }]}
                   onPress={() => setConfirmModalVisible(false)}
                 >
-                  <Text style={S.btnCancelText}>Cancel</Text>
+                  <Text
+                    style={[S.btnCancelText, { color: theme.textSecondary }]}
+                  >
+                    Cancel
+                  </Text>
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity
-                style={
-                  confirmConfig.type === "delete" ? S.btnDanger : S.btnPrimary
-                }
+                style={[
+                  confirmConfig.type === "delete" ? S.btnDanger : S.btnPrimary,
+                  {
+                    backgroundColor:
+                      confirmConfig.type === "delete"
+                        ? theme.danger
+                        : theme.primary,
+                  },
+                ]}
                 onPress={confirmConfig.onConfirm}
               >
                 <Text style={S.btnWhiteText}>
-                  {/* 🔥 Change button text based on type */}
                   {confirmConfig.type === "delete"
                     ? "Delete"
                     : confirmConfig.type === "error"
@@ -1085,7 +1672,6 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Instagram-style clean app header top bar
   instaHeader: {
     backgroundColor: Colors.cardBg,
     borderRadius: Radius.lg,
@@ -1118,8 +1704,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     color: Colors.textPrimary,
   },
-
-  // Separate Welcome Back Greeting Card
   welcomeCard: {
     backgroundColor: Colors.cardBg,
     borderRadius: Radius.lg,
@@ -1145,8 +1729,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 2,
   },
-
-  // Urgency indicator badges
   deadlineBadgeRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1192,28 +1774,10 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#d97706",
   },
-  cardLate: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#dc2626",
-    backgroundColor: "#fff5f5",
-  },
-  cardToday: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#dc2626",
-    backgroundColor: "#fff5f5",
-  },
-  cardDueSoon: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#f59e0b",
-    backgroundColor: "#fffbeb",
-  },
-
-  // Subtask Inline rendering styles
   subtaskInlineContainer: {
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: Colors.borderLight,
     gap: 6,
   },
   subtaskInlineItem: {
@@ -1224,14 +1788,10 @@ const styles = StyleSheet.create({
   },
   subtaskInlineText: {
     fontSize: 13,
-    color: Colors.textPrimary,
   },
   subtaskInlineTextDone: {
     textDecorationLine: "line-through",
-    color: Colors.textMuted,
   },
-
-  // Date input wrapper with calendar icon button & stylized picker box
   dateInputContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -1257,8 +1817,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-
-  // Confirmation Modal Overlay & Card
   confirmModalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.65)",
@@ -1292,8 +1850,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 16,
   },
-
-  // Dropdown Select Menu Styles
   dropdownSelectButton: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1333,19 +1889,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderLight,
   },
-  dropdownItemSelected: {
-    backgroundColor: Colors.primaryLight,
-  },
   dropdownItemText: {
     fontSize: 14,
     color: Colors.textPrimary,
   },
-  dropdownItemTextSelected: {
-    fontWeight: "bold",
-    color: Colors.primary,
-  },
-
-  // Stats row
   statsRow: {
     flexDirection: "row",
     gap: 8,

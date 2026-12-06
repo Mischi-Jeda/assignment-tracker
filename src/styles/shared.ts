@@ -2,9 +2,9 @@
 // Shared design tokens and StyleSheet used across all screens.
 // Edit here to change the app-wide look & feel in one place.
 
-import { StyleSheet } from 'react-native';
-import { AppColors, Radius, Shadow } from './theme';
-export { Radius, Shadow } from './theme';
+import { StyleSheet } from "react-native";
+import { AppColors, Radius, Shadow } from "./theme";
+export { Radius, Shadow } from "./theme";
 export const Colors = AppColors;
 
 // ─── Design Tokens ───────────────────────────────────────────────
@@ -25,25 +25,25 @@ export const S = StyleSheet.create({
   // Page Headers
   pageTitle: {
     fontSize: 24,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: Colors.textPrimary,
   },
   pageSubtitle: {
     fontSize: 13,
     color: Colors.textSecondary,
     marginBottom: 20,
-    fontStyle: 'italic',
+    fontStyle: "italic",
   },
   sectionHeader: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: Colors.textPrimary,
     marginBottom: 12,
     marginTop: 20,
   },
   sectionHeaderFirst: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: Colors.textPrimary,
     marginBottom: 12,
   },
@@ -68,8 +68,8 @@ export const S = StyleSheet.create({
 
   // Task cards
   taskCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderRadius: Radius.md,
     padding: 12,
     marginBottom: 10,
@@ -78,8 +78,8 @@ export const S = StyleSheet.create({
     backgroundColor: Colors.cardBg,
   },
   taskCardUrgent: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     borderRadius: Radius.md,
     padding: 12,
     marginBottom: 10,
@@ -89,47 +89,47 @@ export const S = StyleSheet.create({
   },
   taskTitle: {
     fontSize: 15,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: Colors.textPrimary,
   },
   taskTitleUrgent: {
     fontSize: 15,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     color: Colors.urgentText,
   },
   taskSubject: {
     fontSize: 12,
     color: Colors.textMedium,
-    fontStyle: 'italic',
+    fontStyle: "italic",
     marginTop: 2,
   },
   taskSubjectUrgent: {
     fontSize: 12,
     color: Colors.urgentSubText,
-    fontStyle: 'italic',
+    fontStyle: "italic",
     marginTop: 2,
   },
   taskDate: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
     color: Colors.textPrimary,
   },
   taskDateUrgent: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: "600",
     color: Colors.urgentText,
   },
   taskInstructor: {
     fontSize: 11,
     color: Colors.textSecondary,
-    fontStyle: 'italic',
+    fontStyle: "italic",
     marginTop: 2,
   },
 
   // Forms
   fieldLabel: {
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: "600",
     color: Colors.textBody,
     marginBottom: 4,
     marginTop: 8,
@@ -158,12 +158,12 @@ export const S = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: Radius.sm,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
   btnPrimaryText: {
-    color: '#ffffff',
-    fontWeight: 'bold',
+    color: "#ffffff",
+    fontWeight: "bold",
     fontSize: 14,
   },
   btnDanger: {
@@ -171,27 +171,27 @@ export const S = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: Radius.sm,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   btnWarning: {
     backgroundColor: Colors.warning,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: Radius.sm,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   btnCancel: {
     paddingHorizontal: 12,
     paddingVertical: 10,
-    justifyContent: 'center',
+    justifyContent: "center",
   },
   btnCancelText: {
     color: Colors.textSecondary,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   btnWhiteText: {
-    color: '#ffffff',
-    fontWeight: 'bold',
+    color: "#ffffff",
+    fontWeight: "bold",
     fontSize: 12,
   },
 
@@ -211,40 +211,40 @@ export const S = StyleSheet.create({
   chipText: {
     fontSize: 12,
     color: Colors.textMedium,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   chipTextSelected: {
-    color: '#ffffff',
+    color: "#ffffff",
   },
 
   // Modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "rgba(0,0,0,0.45)",
+    justifyContent: "center",
+    alignItems: "center",
     padding: 16,
   },
   modalCard: {
-    width: '100%',
+    width: "100%",
     maxWidth: 420,
     backgroundColor: Colors.cardBg,
     borderRadius: Radius.lg,
     padding: 20,
-    maxHeight: '85%',
+    maxHeight: "85%",
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
+    fontWeight: "bold",
     marginBottom: 14,
     color: Colors.textPrimary,
   },
 
   // Misc
   subtaskChip: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     backgroundColor: Colors.inputBg,
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -256,50 +256,50 @@ export const S = StyleSheet.create({
     color: Colors.textBody,
   },
   subtaskTextDone: {
-    textDecorationLine: 'line-through',
+    textDecorationLine: "line-through",
     color: Colors.textMuted,
   },
   emptyText: {
     color: Colors.textMuted,
-    fontStyle: 'italic',
+    fontStyle: "italic",
     paddingVertical: 12,
-    textAlign: 'center',
+    textAlign: "center",
     fontSize: 14,
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
   },
   rowSpaceBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
 
   // FAB
   fab: {
-    position: 'absolute',
+    position: "absolute",
     bottom: 20,
     right: 20,
     width: 56,
     height: 56,
     borderRadius: 28,
     backgroundColor: Colors.fab,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
     ...Shadow.fab,
   },
   fabText: {
     fontSize: 28,
-    color: '#fff',
-    fontWeight: 'bold',
+    color: "#fff",
+    fontWeight: "bold",
     lineHeight: 32,
   },
 
   // Dropdown chips inside modals
   dropdownRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    flexDirection: "row",
+    flexWrap: "wrap",
     gap: 6,
     marginBottom: 6,
   },
@@ -315,35 +315,35 @@ export const S = StyleSheet.create({
   dropdownChipText: {
     fontSize: 12,
     color: Colors.textMedium,
-    fontWeight: '500',
+    fontWeight: "500",
   },
   dropdownChipTextSelected: {
-    color: '#fff',
+    color: "#fff",
   },
   instructorInfo: {
     fontSize: 12,
     color: Colors.textSecondary,
-    fontStyle: 'italic',
+    fontStyle: "italic",
     marginBottom: 6,
   },
   addSubtaskBtn: {
     backgroundColor: Colors.primary,
     paddingHorizontal: 14,
     borderRadius: Radius.sm,
-    justifyContent: 'center',
-    alignItems: 'center',
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   // Settings row
   settingRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     paddingVertical: 14,
   },
   settingTitle: {
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: "600",
     color: Colors.textPrimary,
   },
   settingSubtitle: {
@@ -359,4 +359,3 @@ export const S = StyleSheet.create({
     marginVertical: 4,
   },
 });
-

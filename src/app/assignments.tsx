@@ -1,10 +1,12 @@
 // src/app/assignments.tsx
 import { AppIcon, IconLabel } from "@/components/icon-label";
 import LoadingOverlay from "@/components/loading-overlay";
+import { SkeletonBlock } from "@/components/skeleton";
 import { ClassOption, Subtask, Task, useTasks } from "@/context/task-context";
+import { AppTheme, useAppTheme } from "@/context/theme-context";
 import { useUser } from "@/context/user-context";
 import { Colors, Radius, S } from "@/styles/shared";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Modal,
   Platform,
@@ -21,24 +23,148 @@ function FaIcon({
   fa,
   emoji,
   size = 16,
-  color = Colors.textPrimary,
+  color,
 }: {
   fa: string;
   emoji: string;
   size?: number;
   color?: string;
 }) {
+  const { theme } = useAppTheme();
   void emoji;
-  return <AppIcon name={fa} size={size} color={color} />;
+  return <AppIcon name={fa} size={size} color={color ?? theme.textPrimary} />;
+}
+
+// ── Skeleton for Assignments Screen ─────────────────────────────
+function AssignmentsSkeleton({ theme }: { theme: AppTheme }) {
+  return (
+    <View>
+      {/* Title & Subtitle Skeleton */}
+      <View style={[S.row, { marginBottom: 6, gap: 8 }]}>
+        <SkeletonBlock width={20} height={20} borderRadius={6} />
+        <SkeletonBlock width={150} height={24} borderRadius={6} />
+      </View>
+      <SkeletonBlock
+        width={210}
+        height={14}
+        borderRadius={4}
+        style={{ marginBottom: 16 }}
+      />
+
+      {/* Status Tabs Skeleton */}
+      <View style={[S.row, { gap: 8, marginBottom: 14 }]}>
+        <SkeletonBlock width={96} height={32} borderRadius={Radius.sm} />
+        <SkeletonBlock width={96} height={32} borderRadius={Radius.sm} />
+        <SkeletonBlock width={90} height={32} borderRadius={Radius.sm} />
+      </View>
+
+      {/* Filter Dropdowns Row Skeleton */}
+      <View style={styles.filtersRow}>
+        <View style={styles.filterColumn}>
+          <SkeletonBlock
+            width={64}
+            height={11}
+            borderRadius={4}
+            style={{ marginBottom: 6 }}
+          />
+          <SkeletonBlock width="100%" height={40} borderRadius={Radius.sm} />
+        </View>
+        <View style={styles.filterColumn}>
+          <SkeletonBlock
+            width={78}
+            height={11}
+            borderRadius={4}
+            style={{ marginBottom: 6 }}
+          />
+          <SkeletonBlock width="100%" height={40} borderRadius={Radius.sm} />
+        </View>
+      </View>
+
+      {/* Assignments List Card Skeleton */}
+      <View
+        style={[
+          S.card,
+          {
+            marginBottom: 16,
+            backgroundColor: theme.cardBg,
+            borderColor: theme.borderLight,
+          },
+        ]}
+      >
+        <View style={[S.row, { marginBottom: 14, gap: 8 }]}>
+          <SkeletonBlock width={14} height={14} borderRadius={4} />
+          <SkeletonBlock width={140} height={16} borderRadius={6} />
+        </View>
+
+        {[0, 1, 2, 3].map((item) => (
+          <View
+            key={item}
+            style={[
+              S.taskCard,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderLight,
+                justifyContent: "space-between",
+                alignItems: "center",
+              },
+            ]}
+          >
+            <View style={[S.row, { flex: 1, gap: 10 }]}>
+              <SkeletonBlock width={18} height={18} borderRadius={4} />
+              <View style={{ flex: 1, gap: 6 }}>
+                <SkeletonBlock width="72%" height={15} borderRadius={4} />
+                <SkeletonBlock width="45%" height={12} borderRadius={4} />
+              </View>
+            </View>
+            <View style={{ alignItems: "flex-end", gap: 6 }}>
+              <SkeletonBlock width={72} height={14} borderRadius={4} />
+              <SkeletonBlock width={54} height={11} borderRadius={4} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
 }
 
 export default function AssignmentsScreen() {
-  const { user } = useUser();
-  const displayName = user?.name ? user.name.split(" ")[0] : "User";
+  const { isDarkMode, theme } = useAppTheme();
 
-  const { tasks, classes, addTask, updateTask, deleteTask, toggleTaskStatus } =
-    useTasks();
-  const activeClasses = classes.filter((c) => !c.isArchived);
+  const userContext = useUser() as any;
+  const user = userContext?.user;
+  void user;
+
+  const taskContext = useTasks() as any;
+  const {
+    tasks = [],
+    classes = [],
+    addTask,
+    updateTask,
+    deleteTask,
+    toggleTaskStatus,
+  } = taskContext;
+
+  // ── Page skeleton loading state ───────────────────────────────
+  const [isPageLoading, setIsPageLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsPageLoading(false);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const isLoading = Boolean(
+    taskContext?.isLoading ??
+    taskContext?.loading ??
+    userContext?.isLoading ??
+    userContext?.loading ??
+    isPageLoading,
+  );
+
+  const activeClasses: ClassOption[] = classes.filter(
+    (c: ClassOption) => !c.isArchived,
+  );
 
   // ── Refs for native HTML date input triggers on web ─────────────
   const addDateInputRef = useRef<any>(null);
@@ -91,7 +217,7 @@ export default function AssignmentsScreen() {
   const [editSubtaskInput, setEditSubtaskInput] = useState("");
 
   const getClassIcon = (subjectName: string) => {
-    const found = classes.find((c) => c.name === subjectName);
+    const found = classes.find((c: ClassOption) => c.name === subjectName);
     return found?.icon || "fa-bookmark";
   };
 
@@ -114,6 +240,29 @@ export default function AssignmentsScreen() {
     if (diffDays === 0) return "today";
     if (diffDays > 0 && diffDays <= 7) return "dueSoon";
     return "normal";
+  };
+
+  const getUrgencyCardStyle = (
+    urgency: "late" | "today" | "dueSoon" | "normal",
+  ) => {
+    if (urgency === "late" || urgency === "today") {
+      return {
+        borderLeftWidth: 4,
+        borderLeftColor: theme.danger,
+        backgroundColor: isDarkMode ? "#2a1215" : "#fff5f5",
+      };
+    }
+    if (urgency === "dueSoon") {
+      return {
+        borderLeftWidth: 4,
+        borderLeftColor: theme.warning,
+        backgroundColor: isDarkMode ? "#2b210e" : "#fffbeb",
+      };
+    }
+    return {
+      backgroundColor: theme.cardBg,
+      borderColor: theme.borderLight,
+    };
   };
 
   const matchesDateFilter = (dateString: string) => {
@@ -302,7 +451,7 @@ export default function AssignmentsScreen() {
     setConfirmModalVisible(true);
   };
 
-  const filteredAssignments = tasks.filter((task) => {
+  const filteredAssignments = tasks.filter((task: Task) => {
     const matchesStatus = task.status === activeTab;
     const matchesClass =
       selectedClassFilter === "All" || task.subject === selectedClassFilter;
@@ -310,7 +459,6 @@ export default function AssignmentsScreen() {
     return matchesStatus && matchesClass && matchesDate;
   });
 
-  // Tab config
   const TABS = [
     {
       key: "incomplete",
@@ -328,337 +476,532 @@ export default function AssignmentsScreen() {
   ] as const;
 
   return (
-    <View style={S.screen}>
+    <View style={[S.screen, { backgroundColor: theme.pageBg }]}>
       <ScrollView contentContainerStyle={S.scroll} nestedScrollEnabled={true}>
-        {/* ── 1. Clean Instagram-Style App Header (TaskFlow) ── */}
-        <View style={styles.instaHeader}>
+        {/* ── 1. Clean Instagram-Style App Header ── */}
+        <View
+          style={[
+            styles.instaHeader,
+            { backgroundColor: theme.cardBg, borderColor: theme.borderLight },
+          ]}
+        >
           <View style={styles.instaBrandGroup}>
-            <View style={styles.instaIconContainer}>
+            <View
+              style={[
+                styles.instaIconContainer,
+                { backgroundColor: theme.primaryLight },
+              ]}
+            >
               <FaIcon
                 fa="fa-graduation-cap"
                 emoji="🎓"
                 size={18}
-                color={Colors.primary}
+                color={theme.primary}
               />
             </View>
-            <Text style={styles.instaAppName}>Assignment Tracker</Text>
+            <Text style={[styles.instaAppName, { color: theme.textPrimary }]}>
+              Assignment Tracker
+            </Text>
           </View>
         </View>
 
-        {/* ── 2. Original Assignments Header ── */}
-        <View style={[S.row, { marginBottom: 4, gap: 8 }]}>
-          <FaIcon
-            fa="fa-clipboard-list"
-            emoji="📋"
-            size={20}
-            color={Colors.primary}
-          />
-          <Text style={S.pageTitle}>Assignments</Text>
-        </View>
-        <Text style={[S.pageSubtitle, { marginBottom: 16 }]}>
-          Track and organize your tasks.
-        </Text>
-
-        {/* ── Status tabs ── */}
-        <View style={[S.row, { gap: 8, marginBottom: 14 }]}>
-          {TABS.map((tab) => {
-            const sel = activeTab === tab.key;
-            return (
-              <TouchableOpacity
-                key={tab.key}
-                style={[styles.tab, sel && styles.tabActive]}
-                onPress={() => setActiveTab(tab.key)}
-              >
-                <FaIcon
-                  fa={tab.fa}
-                  emoji={tab.emoji}
-                  size={12}
-                  color={sel ? "#fff" : Colors.textMedium}
-                />
-                <Text style={[styles.tabText, sel && styles.tabTextActive]}>
-                  {"  "}
-                  {tab.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* ── Dropdown Filters Row (Class Filter & Date Filter) ── */}
-        <View
-          style={[
-            styles.filtersRow,
-            {
-              zIndex:
-                isClassFilterDropdownOpen || isDateFilterDropdownOpen
-                  ? 999
-                  : 10,
-            },
-          ]}
-        >
-          {/* Class Filter Dropdown */}
-          <View
-            style={[
-              styles.filterColumn,
-              { zIndex: isClassFilterDropdownOpen ? 1000 : 1 },
-            ]}
-          >
-            <Text style={styles.filterDropdownLabel}>Class Filter</Text>
-            <TouchableOpacity
-              style={styles.filterDropdownSelectButton}
-              onPress={() => {
-                setIsClassFilterDropdownOpen(!isClassFilterDropdownOpen);
-                setIsDateFilterDropdownOpen(false);
-              }}
-            >
-              <Text style={styles.filterDropdownSelectText} numberOfLines={1}>
-                {selectedClassFilter === "All"
-                  ? "All Classes"
-                  : selectedClassFilter}
-              </Text>
+        {isLoading ? (
+          <AssignmentsSkeleton theme={theme} />
+        ) : (
+          <>
+            {/* ── 2. Assignments Header ── */}
+            <View style={[S.row, { marginBottom: 4, gap: 8 }]}>
               <FaIcon
-                fa={
-                  isClassFilterDropdownOpen
-                    ? "fa-chevron-up"
-                    : "fa-chevron-down"
-                }
-                emoji="▼"
-                size={12}
-                color={Colors.textSecondary}
+                fa="fa-clipboard-list"
+                emoji="📋"
+                size={20}
+                color={theme.primary}
               />
-            </TouchableOpacity>
+              <Text style={[S.pageTitle, { color: theme.textPrimary }]}>
+                Assignments
+              </Text>
+            </View>
+            <Text
+              style={[
+                S.pageSubtitle,
+                { marginBottom: 16, color: theme.textSecondary },
+              ]}
+            >
+              Track and organize your tasks.
+            </Text>
 
-            {isClassFilterDropdownOpen && (
-              <View style={styles.filterDropdownListContainer}>
+            {/* ── Status tabs ── */}
+            <View style={[S.row, { gap: 8, marginBottom: 14 }]}>
+              {TABS.map((tab) => {
+                const sel = activeTab === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    style={[
+                      styles.tab,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.borderLight,
+                      },
+                      sel && {
+                        backgroundColor: theme.primary,
+                        borderColor: theme.primary,
+                      },
+                    ]}
+                    onPress={() => setActiveTab(tab.key)}
+                  >
+                    <FaIcon
+                      fa={tab.fa}
+                      emoji={tab.emoji}
+                      size={12}
+                      color={sel ? "#fff" : theme.textMedium}
+                    />
+                    <Text
+                      style={[
+                        styles.tabText,
+                        { color: theme.textMedium },
+                        sel && styles.tabTextActive,
+                      ]}
+                    >
+                      {"  "}
+                      {tab.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* ── Dropdown Filters Row (Class Filter & Date Filter) ── */}
+            <View
+              style={[
+                styles.filtersRow,
+                {
+                  zIndex:
+                    isClassFilterDropdownOpen || isDateFilterDropdownOpen
+                      ? 999
+                      : 10,
+                },
+              ]}
+            >
+              {/* Class Filter Dropdown */}
+              <View
+                style={[
+                  styles.filterColumn,
+                  { zIndex: isClassFilterDropdownOpen ? 1000 : 1 },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterDropdownLabel,
+                    { color: theme.textSecondary },
+                  ]}
+                >
+                  Class Filter
+                </Text>
                 <TouchableOpacity
                   style={[
-                    styles.dropdownItem,
-                    selectedClassFilter === "All" &&
-                      styles.dropdownItemSelected,
+                    styles.filterDropdownSelectButton,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.borderLight,
+                    },
                   ]}
                   onPress={() => {
-                    setSelectedClassFilter("All");
-                    setIsClassFilterDropdownOpen(false);
+                    setIsClassFilterDropdownOpen(!isClassFilterDropdownOpen);
+                    setIsDateFilterDropdownOpen(false);
                   }}
                 >
                   <Text
                     style={[
-                      styles.dropdownItemText,
-                      selectedClassFilter === "All" &&
-                        styles.dropdownItemTextSelected,
+                      styles.filterDropdownSelectText,
+                      { color: theme.textPrimary },
                     ]}
+                    numberOfLines={1}
                   >
-                    All Classes
+                    {selectedClassFilter === "All"
+                      ? "All Classes"
+                      : selectedClassFilter}
                   </Text>
+                  <FaIcon
+                    fa={
+                      isClassFilterDropdownOpen
+                        ? "fa-chevron-up"
+                        : "fa-chevron-down"
+                    }
+                    emoji="▼"
+                    size={12}
+                    color={theme.textSecondary}
+                  />
                 </TouchableOpacity>
-                {activeClasses.map((cls) => (
-                  <TouchableOpacity
-                    key={cls.id}
+
+                {isClassFilterDropdownOpen && (
+                  <View
                     style={[
-                      styles.dropdownItem,
-                      selectedClassFilter === cls.name &&
-                        styles.dropdownItemSelected,
+                      styles.filterDropdownListContainer,
+                      {
+                        backgroundColor: theme.cardBg,
+                        borderColor: theme.borderLight,
+                      },
                     ]}
-                    onPress={() => {
-                      setSelectedClassFilter(cls.name);
-                      setIsClassFilterDropdownOpen(false);
-                    }}
                   >
-                    <Text
-                      style={[
-                        styles.dropdownItemText,
-                        selectedClassFilter === cls.name &&
-                          styles.dropdownItemTextSelected,
-                      ]}
-                    >
-                      {cls.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
-
-          {/* Date Filter Dropdown */}
-          <View
-            style={[
-              styles.filterColumn,
-              { zIndex: isDateFilterDropdownOpen ? 1000 : 1 },
-            ]}
-          >
-            <Text style={styles.filterDropdownLabel}>Due Date Filter</Text>
-            <TouchableOpacity
-              style={styles.filterDropdownSelectButton}
-              onPress={() => {
-                setIsDateFilterDropdownOpen(!isDateFilterDropdownOpen);
-                setIsClassFilterDropdownOpen(false);
-              }}
-            >
-              <Text style={styles.filterDropdownSelectText} numberOfLines={1}>
-                {selectedDateFilter === "All"
-                  ? "All Dates"
-                  : selectedDateFilter}
-              </Text>
-              <FaIcon
-                fa={
-                  isDateFilterDropdownOpen ? "fa-chevron-up" : "fa-chevron-down"
-                }
-                emoji="▼"
-                size={12}
-                color={Colors.textSecondary}
-              />
-            </TouchableOpacity>
-
-            {isDateFilterDropdownOpen && (
-              <View style={styles.filterDropdownListContainer}>
-                {["All", "Today", "This Week", "This Month"].map(
-                  (filterName) => (
                     <TouchableOpacity
-                      key={filterName}
                       style={[
                         styles.dropdownItem,
-                        selectedDateFilter === filterName &&
-                          styles.dropdownItemSelected,
+                        { borderBottomColor: theme.borderLight },
+                        selectedClassFilter === "All" && {
+                          backgroundColor: theme.primaryLight,
+                        },
                       ]}
                       onPress={() => {
-                        setSelectedDateFilter(filterName);
-                        setIsDateFilterDropdownOpen(false);
+                        setSelectedClassFilter("All");
+                        setIsClassFilterDropdownOpen(false);
                       }}
                     >
                       <Text
                         style={[
                           styles.dropdownItemText,
-                          selectedDateFilter === filterName &&
-                            styles.dropdownItemTextSelected,
+                          { color: theme.textPrimary },
+                          selectedClassFilter === "All" && {
+                            fontWeight: "bold",
+                            color: theme.primary,
+                          },
                         ]}
                       >
-                        {filterName === "All" ? "All Dates" : filterName}
+                        All Classes
                       </Text>
                     </TouchableOpacity>
-                  ),
+                    {activeClasses.map((cls) => (
+                      <TouchableOpacity
+                        key={cls.id}
+                        style={[
+                          styles.dropdownItem,
+                          { borderBottomColor: theme.borderLight },
+                          selectedClassFilter === cls.name && {
+                            backgroundColor: theme.primaryLight,
+                          },
+                        ]}
+                        onPress={() => {
+                          setSelectedClassFilter(cls.name);
+                          setIsClassFilterDropdownOpen(false);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.dropdownItemText,
+                            { color: theme.textPrimary },
+                            selectedClassFilter === cls.name && {
+                              fontWeight: "bold",
+                              color: theme.primary,
+                            },
+                          ]}
+                        >
+                          {cls.name}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
                 )}
               </View>
-            )}
-          </View>
-        </View>
 
-        {/* ── Assignments list ── */}
-        <View style={[S.card, { marginBottom: 16, zIndex: 1 }]}>
-          <View style={[S.row, { marginBottom: 12, gap: 6 }]}>
-            <FaIcon fa="fa-list" emoji="📝" size={14} color={Colors.primary} />
-            <Text style={[S.sectionHeaderFirst, { margin: 0 }]}>
-              {activeTab.toUpperCase()} ({filteredAssignments.length})
-            </Text>
-          </View>
-
-          {filteredAssignments.length === 0 ? (
-            <Text style={S.emptyText}>
-              No tasks found matching these filters.
-            </Text>
-          ) : (
-            filteredAssignments.map((item) => {
-              const isChecked = item.status !== "incomplete";
-              const urgency =
-                activeTab === "incomplete"
-                  ? getTaskUrgency(item.dueDate)
-                  : "normal";
-              const isLate = urgency === "late";
-              const isToday = urgency === "today";
-              const isDueSoon = urgency === "dueSoon";
-
-              return (
-                <TouchableOpacity
-                  key={item.id}
+              {/* Date Filter Dropdown */}
+              <View
+                style={[
+                  styles.filterColumn,
+                  { zIndex: isDateFilterDropdownOpen ? 1000 : 1 },
+                ]}
+              >
+                <Text
                   style={[
-                    S.taskCard,
-                    isLate && styles.cardLate,
-                    isToday && styles.cardToday,
-                    isDueSoon && styles.cardDueSoon,
+                    styles.filterDropdownLabel,
+                    { color: theme.textSecondary },
                   ]}
-                  onPress={() => openTaskDetail(item)}
-                  activeOpacity={0.75}
                 >
-                  {/* Checkbox */}
-                  <TouchableOpacity
-                    style={{ marginRight: 10 }}
-                    onPress={(e) => {
-                      e.stopPropagation();
-                      toggleTaskStatus(item.id, item.status);
-                    }}
+                  Due Date Filter
+                </Text>
+                <TouchableOpacity
+                  style={[
+                    styles.filterDropdownSelectButton,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
+                  onPress={() => {
+                    setIsDateFilterDropdownOpen(!isDateFilterDropdownOpen);
+                    setIsClassFilterDropdownOpen(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.filterDropdownSelectText,
+                      { color: theme.textPrimary },
+                    ]}
+                    numberOfLines={1}
                   >
-                    <FaIcon
-                      fa={isChecked ? "fa-square-check" : "fa-square"}
-                      emoji=""
-                      size={18}
-                      color={
-                        isLate || isToday
-                          ? Colors.danger
-                          : isDueSoon
-                            ? Colors.warning
-                            : Colors.primary
-                      }
-                    />
-                  </TouchableOpacity>
-
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text
-                      style={[
-                        S.taskTitle,
-                        item.status === "completed" && {
-                          textDecorationLine: "line-through",
-                          color: Colors.textSecondary,
-                        },
-                      ]}
-                      numberOfLines={2}
-                    >
-                      {item.title}
-                    </Text>
-                    <Text style={S.taskSubject} numberOfLines={1}>
-                      {item.subject}
-                    </Text>
-                  </View>
-
-                  <View style={{ alignItems: "flex-end" }}>
-                    <View style={styles.deadlineBadgeRow}>
-                      {activeTab === "incomplete" && isLate && (
-                        <View style={styles.badgeLate}>
-                          <Text style={styles.badgeLateText}>LATE</Text>
-                        </View>
-                      )}
-                      {activeTab === "incomplete" && isToday && (
-                        <View style={styles.badgeToday}>
-                          <Text style={styles.badgeTodayText}>TODAY</Text>
-                        </View>
-                      )}
-                      {activeTab === "incomplete" && isDueSoon && (
-                        <View style={styles.badgeDueSoon}>
-                          <Text style={styles.badgeDueSoonText}>DUE SOON</Text>
-                        </View>
-                      )}
-                      <Text
-                        style={[
-                          S.taskDate,
-                          activeTab === "incomplete" &&
-                            (isLate || isToday) && { color: Colors.danger },
-                        ]}
-                      >
-                        {isToday ? "" : item.dueDate}
-                      </Text>
-                    </View>
-                    <Text style={S.taskInstructor} numberOfLines={1}>
-                      {item.instructor}
-                    </Text>
-                  </View>
+                    {selectedDateFilter === "All"
+                      ? "All Dates"
+                      : selectedDateFilter}
+                  </Text>
+                  <FaIcon
+                    fa={
+                      isDateFilterDropdownOpen
+                        ? "fa-chevron-up"
+                        : "fa-chevron-down"
+                    }
+                    emoji="▼"
+                    size={12}
+                    color={theme.textSecondary}
+                  />
                 </TouchableOpacity>
-              );
-            })
-          )}
-        </View>
+
+                {isDateFilterDropdownOpen && (
+                  <View
+                    style={[
+                      styles.filterDropdownListContainer,
+                      {
+                        backgroundColor: theme.cardBg,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
+                  >
+                    {["All", "Today", "This Week", "This Month"].map(
+                      (filterName) => (
+                        <TouchableOpacity
+                          key={filterName}
+                          style={[
+                            styles.dropdownItem,
+                            { borderBottomColor: theme.borderLight },
+                            selectedDateFilter === filterName && {
+                              backgroundColor: theme.primaryLight,
+                            },
+                          ]}
+                          onPress={() => {
+                            setSelectedDateFilter(filterName);
+                            setIsDateFilterDropdownOpen(false);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.dropdownItemText,
+                              { color: theme.textPrimary },
+                              selectedDateFilter === filterName && {
+                                fontWeight: "bold",
+                                color: theme.primary,
+                              },
+                            ]}
+                          >
+                            {filterName === "All" ? "All Dates" : filterName}
+                          </Text>
+                        </TouchableOpacity>
+                      ),
+                    )}
+                  </View>
+                )}
+              </View>
+            </View>
+
+            {/* ── Assignments list ── */}
+            <View
+              style={[
+                S.card,
+                {
+                  marginBottom: 16,
+                  zIndex: 1,
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.borderLight,
+                },
+              ]}
+            >
+              <View style={[S.row, { marginBottom: 12, gap: 6 }]}>
+                <FaIcon
+                  fa="fa-list"
+                  emoji="📝"
+                  size={14}
+                  color={theme.primary}
+                />
+                <Text
+                  style={[
+                    S.sectionHeaderFirst,
+                    { margin: 0, color: theme.textPrimary },
+                  ]}
+                >
+                  {activeTab.toUpperCase()} ({filteredAssignments.length})
+                </Text>
+              </View>
+
+              {filteredAssignments.length === 0 ? (
+                <Text style={[S.emptyText, { color: theme.textSecondary }]}>
+                  No tasks found matching these filters.
+                </Text>
+              ) : (
+                filteredAssignments.map((item: Task) => {
+                  const isChecked = item.status !== "incomplete";
+                  const urgency =
+                    activeTab === "incomplete"
+                      ? getTaskUrgency(item.dueDate)
+                      : "normal";
+                  const isLate = urgency === "late";
+                  const isToday = urgency === "today";
+                  const isDueSoon = urgency === "dueSoon";
+
+                  return (
+                    <TouchableOpacity
+                      key={item.id}
+                      style={[
+                        S.taskCard,
+                        {
+                          backgroundColor: theme.cardBg,
+                          borderColor: theme.borderLight,
+                        },
+                        getUrgencyCardStyle(urgency),
+                      ]}
+                      onPress={() => openTaskDetail(item)}
+                      activeOpacity={0.75}
+                    >
+                      {/* Checkbox */}
+                      <TouchableOpacity
+                        style={{ marginRight: 10 }}
+                        onPress={(e) => {
+                          e.stopPropagation();
+                          toggleTaskStatus(item.id, item.status);
+                        }}
+                      >
+                        <FaIcon
+                          fa={isChecked ? "fa-square-check" : "fa-square"}
+                          emoji=""
+                          size={18}
+                          color={
+                            isLate || isToday
+                              ? theme.danger
+                              : isDueSoon
+                                ? theme.warning
+                                : theme.primary
+                          }
+                        />
+                      </TouchableOpacity>
+
+                      <View style={{ flex: 1, marginRight: 8 }}>
+                        <Text
+                          style={[
+                            S.taskTitle,
+                            { color: theme.textPrimary },
+                            item.status === "completed" && {
+                              textDecorationLine: "line-through",
+                              color: theme.textSecondary,
+                            },
+                          ]}
+                          numberOfLines={2}
+                        >
+                          {item.title}
+                        </Text>
+                        <Text
+                          style={[
+                            S.taskSubject,
+                            { color: theme.textSecondary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {item.subject}
+                        </Text>
+                      </View>
+
+                      <View style={{ alignItems: "flex-end" }}>
+                        <View style={styles.deadlineBadgeRow}>
+                          {activeTab === "incomplete" && isLate && (
+                            <View
+                              style={[
+                                styles.badgeLate,
+                                isDarkMode && {
+                                  backgroundColor: "#451a1f",
+                                  borderColor: "#7f1d1d",
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.badgeLateText,
+                                  isDarkMode && { color: "#fca5a5" },
+                                ]}
+                              >
+                                LATE
+                              </Text>
+                            </View>
+                          )}
+                          {activeTab === "incomplete" && isToday && (
+                            <View
+                              style={[
+                                styles.badgeToday,
+                                isDarkMode && {
+                                  backgroundColor: "#451a1f",
+                                  borderColor: "#7f1d1d",
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.badgeTodayText,
+                                  isDarkMode && { color: "#fca5a5" },
+                                ]}
+                              >
+                                TODAY
+                              </Text>
+                            </View>
+                          )}
+                          {activeTab === "incomplete" && isDueSoon && (
+                            <View
+                              style={[
+                                styles.badgeDueSoon,
+                                isDarkMode && {
+                                  backgroundColor: "#452c08",
+                                  borderColor: "#78350f",
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.badgeDueSoonText,
+                                  isDarkMode && { color: "#fcd34d" },
+                                ]}
+                              >
+                                DUE SOON
+                              </Text>
+                            </View>
+                          )}
+                          <Text
+                            style={[
+                              S.taskDate,
+                              { color: theme.textSecondary },
+                              activeTab === "incomplete" &&
+                                (isLate || isToday) && {
+                                  color: isDarkMode ? "#fca5a5" : theme.danger,
+                                },
+                            ]}
+                          >
+                            {isToday ? "" : item.dueDate}
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            S.taskInstructor,
+                            { color: theme.textSecondary },
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {item.instructor}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })
+              )}
+            </View>
+          </>
+        )}
       </ScrollView>
 
       {/* ── FAB ── */}
       <TouchableOpacity
-        style={S.fab}
+        style={[S.fab, { backgroundColor: theme.primary }]}
         onPress={openAddModal}
         activeOpacity={0.85}
       >
@@ -671,23 +1014,51 @@ export default function AssignmentsScreen() {
       {/* ══ Modal 1: Add Assignment ══ */}
       <Modal visible={addModalVisible} transparent animationType="fade">
         <View style={S.modalOverlay}>
-          <View style={S.modalCard}>
-            <Text style={S.modalTitle}>Add New Assignment</Text>
+          <View
+            style={[
+              S.modalCard,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderLight,
+                borderWidth: 1,
+              },
+            ]}
+          >
+            <Text style={[S.modalTitle, { color: theme.textPrimary }]}>
+              Add New Assignment
+            </Text>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={S.fieldLabel}>Task Name *</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Task Name *
+              </Text>
               <TextInput
-                style={S.input}
+                style={[
+                  S.input,
+                  {
+                    backgroundColor: theme.inputBg,
+                    color: theme.textPrimary,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
                 placeholder="e.g. Activity 4 – DB Triggers"
                 value={newTitle}
                 onChangeText={setNewTitle}
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={theme.textMuted}
               />
 
-              <Text style={S.fieldLabel}>Class / Subject *</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Class / Subject *
+              </Text>
               <View style={{ position: "relative", zIndex: 50 }}>
                 <TouchableOpacity
-                  style={styles.dropdownSelectButton}
+                  style={[
+                    styles.dropdownSelectButton,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   onPress={() => setIsClassDropdownOpen(!isClassDropdownOpen)}
                 >
                   <View
@@ -697,9 +1068,14 @@ export default function AssignmentsScreen() {
                       fa={getObjectIcon(selectedClass)}
                       emoji="📚"
                       size={16}
-                      color={Colors.primary}
+                      color={theme.primary}
                     />
-                    <Text style={styles.dropdownSelectText}>
+                    <Text
+                      style={[
+                        styles.dropdownSelectText,
+                        { color: theme.textPrimary },
+                      ]}
+                    >
                       {selectedClass ? selectedClass.name : "Select a class..."}
                     </Text>
                   </View>
@@ -709,19 +1085,29 @@ export default function AssignmentsScreen() {
                     }
                     emoji="▼"
                     size={12}
-                    color={Colors.textSecondary}
+                    color={theme.textSecondary}
                   />
                 </TouchableOpacity>
 
                 {isClassDropdownOpen && (
-                  <View style={styles.dropdownListContainer}>
+                  <View
+                    style={[
+                      styles.dropdownListContainer,
+                      {
+                        backgroundColor: theme.cardBg,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
+                  >
                     {activeClasses.map((cls) => (
                       <TouchableOpacity
                         key={cls.id}
                         style={[
                           styles.dropdownItem,
-                          selectedClass.id === cls.id &&
-                            styles.dropdownItemSelected,
+                          { borderBottomColor: theme.borderLight },
+                          selectedClass.id === cls.id && {
+                            backgroundColor: theme.primaryLight,
+                          },
                         ]}
                         onPress={() => {
                           setSelectedClass(cls);
@@ -740,15 +1126,18 @@ export default function AssignmentsScreen() {
                             size={16}
                             color={
                               selectedClass.id === cls.id
-                                ? Colors.primary
-                                : Colors.textSecondary
+                                ? theme.primary
+                                : theme.textSecondary
                             }
                           />
                           <Text
                             style={[
                               styles.dropdownItemText,
-                              selectedClass.id === cls.id &&
-                                styles.dropdownItemTextSelected,
+                              { color: theme.textPrimary },
+                              selectedClass.id === cls.id && {
+                                fontWeight: "bold",
+                                color: theme.primary,
+                              },
                             ]}
                           >
                             {cls.name}
@@ -760,34 +1149,54 @@ export default function AssignmentsScreen() {
                 )}
               </View>
 
-              <Text style={S.instructorInfo}>
+              <Text style={[S.instructorInfo, { color: theme.textSecondary }]}>
                 Instructor:{" "}
-                <Text style={{ fontWeight: "bold" }}>
+                <Text style={{ fontWeight: "bold", color: theme.textPrimary }}>
                   {selectedClass.instructor}
                 </Text>
               </Text>
 
-              <Text style={S.fieldLabel}>Description (Optional)</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Description (Optional)
+              </Text>
               <TextInput
-                style={S.inputLarge}
+                style={[
+                  S.inputLarge,
+                  {
+                    backgroundColor: theme.inputBg,
+                    color: theme.textPrimary,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
                 placeholder="Add details, instructions, or notes…"
                 value={newDescription}
                 onChangeText={setNewDescription}
                 multiline
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={theme.textMuted}
               />
 
-              <Text style={S.fieldLabel}>Subtasks (Optional)</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Subtasks (Optional)
+              </Text>
               <View style={[S.row, { gap: 8, marginBottom: 8 }]}>
                 <TextInput
-                  style={[S.input, { flex: 1, marginBottom: 0 }]}
+                  style={[
+                    S.input,
+                    {
+                      flex: 1,
+                      marginBottom: 0,
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   placeholder="Add a subtask…"
                   value={subtaskInput}
                   onChangeText={setSubtaskInput}
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={theme.textMuted}
                 />
                 <TouchableOpacity
-                  style={S.addSubtaskBtn}
+                  style={[S.addSubtaskBtn, { backgroundColor: theme.primary }]}
                   onPress={handleAddSubtask}
                 >
                   <Text style={S.btnPrimaryText}>Add</Text>
@@ -795,7 +1204,16 @@ export default function AssignmentsScreen() {
               </View>
 
               {modalSubtasks.map((sub) => (
-                <View key={sub.id} style={S.subtaskChip}>
+                <View
+                  key={sub.id}
+                  style={[
+                    S.subtaskChip,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
+                >
                   <TouchableOpacity
                     style={[S.row, { flex: 1, alignItems: "center" }]}
                     onPress={() => handleToggleAddSubtask(sub.id)}
@@ -805,12 +1223,16 @@ export default function AssignmentsScreen() {
                       fa={sub.completed ? "fa-square-check" : "fa-square"}
                       emoji={sub.completed ? "☑️" : "⬜"}
                       size={14}
-                      color={sub.completed ? Colors.success : Colors.textMuted}
+                      color={sub.completed ? theme.success : theme.textMuted}
                     />
                     <Text
                       style={[
                         S.subtaskText,
-                        sub.completed && S.subtaskTextDone,
+                        { color: theme.textPrimary },
+                        sub.completed && [
+                          S.subtaskTextDone,
+                          { color: theme.textMuted },
+                        ],
                         { flex: 1, marginLeft: 8 },
                       ]}
                       numberOfLines={1}
@@ -823,21 +1245,32 @@ export default function AssignmentsScreen() {
                       fa="fa-xmark"
                       emoji=""
                       size={16}
-                      color={Colors.danger}
+                      color={theme.danger}
                     />
                   </TouchableOpacity>
                 </View>
               ))}
 
-              <Text style={S.fieldLabel}>Deadline *</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Deadline *
+              </Text>
               <View style={styles.dateInputContainer}>
                 <TextInput
                   ref={addDateInputRef}
-                  style={[styles.styledDateInput, { flex: 1, marginBottom: 0 }]}
+                  style={[
+                    styles.styledDateInput,
+                    {
+                      flex: 1,
+                      marginBottom: 0,
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   placeholder="YYYY-MM-DD"
                   value={newDueDate}
                   onChangeText={setNewDueDate}
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={theme.textMuted}
                   {...(Platform.OS === "web" ? ({ type: "date" } as any) : {})}
                 />
                 {Platform.OS === "web" && (
@@ -857,7 +1290,13 @@ export default function AssignmentsScreen() {
                   />
                 )}
                 <TouchableOpacity
-                  style={styles.calendarIconButton}
+                  style={[
+                    styles.calendarIconButton,
+                    {
+                      backgroundColor: theme.primaryLight,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   onPress={() => {
                     if (Platform.OS === "web") {
                       if (addDateInputRef.current) {
@@ -874,7 +1313,7 @@ export default function AssignmentsScreen() {
                     fa="fa-calendar-days"
                     emoji="📅"
                     size={18}
-                    color={Colors.primary}
+                    color={theme.primary}
                   />
                 </TouchableOpacity>
               </View>
@@ -891,13 +1330,17 @@ export default function AssignmentsScreen() {
                 ]}
               >
                 <TouchableOpacity
-                  style={S.btnCancel}
+                  style={[S.btnCancel, { backgroundColor: theme.inputBg }]}
                   onPress={() => setAddModalVisible(false)}
                 >
-                  <Text style={S.btnCancelText}>Cancel</Text>
+                  <Text
+                    style={[S.btnCancelText, { color: theme.textSecondary }]}
+                  >
+                    Cancel
+                  </Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={S.btnPrimary}
+                  style={[S.btnPrimary, { backgroundColor: theme.primary }]}
                   onPress={handleSaveNewTask}
                 >
                   <Text style={S.btnPrimaryText}>Save Assignment</Text>
@@ -912,24 +1355,52 @@ export default function AssignmentsScreen() {
       <Modal visible={editModalVisible} transparent animationType="fade">
         <View style={S.modalOverlay}>
           {editingTask && (
-            <View style={S.modalCard}>
-              <Text style={S.modalTitle}>Task Details & Editing</Text>
+            <View
+              style={[
+                S.modalCard,
+                {
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.borderLight,
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <Text style={[S.modalTitle, { color: theme.textPrimary }]}>
+                Task Details & Editing
+              </Text>
 
               <ScrollView showsVerticalScrollIndicator={false}>
-                <Text style={S.fieldLabel}>Task Name</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Task Name
+                </Text>
                 <TextInput
-                  style={S.input}
+                  style={[
+                    S.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   value={editingTask.title}
                   onChangeText={(t) =>
                     setEditingTask({ ...editingTask, title: t })
                   }
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={theme.textMuted}
                 />
 
-                <Text style={S.fieldLabel}>Class / Subject</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Class / Subject
+                </Text>
                 <View style={{ position: "relative", zIndex: 50 }}>
                   <TouchableOpacity
-                    style={styles.dropdownSelectButton}
+                    style={[
+                      styles.dropdownSelectButton,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
                     onPress={() =>
                       setEditClassDropdownOpen(!editClassDropdownOpen)
                     }
@@ -941,9 +1412,14 @@ export default function AssignmentsScreen() {
                         fa={getClassIcon(editingTask.subject)}
                         emoji="📚"
                         size={16}
-                        color={Colors.primary}
+                        color={theme.primary}
                       />
-                      <Text style={styles.dropdownSelectText}>
+                      <Text
+                        style={[
+                          styles.dropdownSelectText,
+                          { color: theme.textPrimary },
+                        ]}
+                      >
                         {editingTask.subject || "Select a class..."}
                       </Text>
                     </View>
@@ -955,19 +1431,29 @@ export default function AssignmentsScreen() {
                       }
                       emoji="▼"
                       size={12}
-                      color={Colors.textSecondary}
+                      color={theme.textSecondary}
                     />
                   </TouchableOpacity>
 
                   {editClassDropdownOpen && (
-                    <View style={styles.dropdownListContainer}>
+                    <View
+                      style={[
+                        styles.dropdownListContainer,
+                        {
+                          backgroundColor: theme.cardBg,
+                          borderColor: theme.borderLight,
+                        },
+                      ]}
+                    >
                       {activeClasses.map((cls) => (
                         <TouchableOpacity
                           key={cls.id}
                           style={[
                             styles.dropdownItem,
-                            editingTask.subject === cls.name &&
-                              styles.dropdownItemSelected,
+                            { borderBottomColor: theme.borderLight },
+                            editingTask.subject === cls.name && {
+                              backgroundColor: theme.primaryLight,
+                            },
                           ]}
                           onPress={() => {
                             setEditingTask({
@@ -990,15 +1476,18 @@ export default function AssignmentsScreen() {
                               size={16}
                               color={
                                 editingTask.subject === cls.name
-                                  ? Colors.primary
-                                  : Colors.textSecondary
+                                  ? theme.primary
+                                  : theme.textSecondary
                               }
                             />
                             <Text
                               style={[
                                 styles.dropdownItemText,
-                                editingTask.subject === cls.name &&
-                                  styles.dropdownItemTextSelected,
+                                { color: theme.textPrimary },
+                                editingTask.subject === cls.name && {
+                                  fontWeight: "bold",
+                                  color: theme.primary,
+                                },
                               ]}
                             >
                               {cls.name}
@@ -1010,35 +1499,62 @@ export default function AssignmentsScreen() {
                   )}
                 </View>
 
-                <Text style={S.instructorInfo}>
+                <Text
+                  style={[S.instructorInfo, { color: theme.textSecondary }]}
+                >
                   Instructor:{" "}
-                  <Text style={{ fontWeight: "bold" }}>
+                  <Text
+                    style={{ fontWeight: "bold", color: theme.textPrimary }}
+                  >
                     {editingTask.instructor}
                   </Text>
                 </Text>
 
-                <Text style={S.fieldLabel}>Description</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Description
+                </Text>
                 <TextInput
-                  style={S.inputLarge}
+                  style={[
+                    S.inputLarge,
+                    {
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.borderLight,
+                    },
+                  ]}
                   value={editingTask.description || ""}
                   onChangeText={(t) =>
                     setEditingTask({ ...editingTask, description: t })
                   }
                   multiline
-                  placeholderTextColor={Colors.textMuted}
+                  placeholderTextColor={theme.textMuted}
                 />
 
-                <Text style={S.fieldLabel}>Subtasks</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Subtasks
+                </Text>
                 <View style={[S.row, { gap: 8, marginBottom: 8 }]}>
                   <TextInput
-                    style={[S.input, { flex: 1, marginBottom: 0 }]}
+                    style={[
+                      S.input,
+                      {
+                        flex: 1,
+                        marginBottom: 0,
+                        backgroundColor: theme.inputBg,
+                        color: theme.textPrimary,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
                     placeholder="Add a subtask…"
                     value={editSubtaskInput}
                     onChangeText={setEditSubtaskInput}
-                    placeholderTextColor={Colors.textMuted}
+                    placeholderTextColor={theme.textMuted}
                   />
                   <TouchableOpacity
-                    style={S.addSubtaskBtn}
+                    style={[
+                      S.addSubtaskBtn,
+                      { backgroundColor: theme.primary },
+                    ]}
                     onPress={handleAddEditSubtask}
                   >
                     <Text style={S.btnPrimaryText}>Add</Text>
@@ -1046,7 +1562,16 @@ export default function AssignmentsScreen() {
                 </View>
 
                 {editingTask.subtasks.map((sub) => (
-                  <View key={sub.id} style={S.subtaskChip}>
+                  <View
+                    key={sub.id}
+                    style={[
+                      S.subtaskChip,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
+                  >
                     <TouchableOpacity
                       style={[S.row, { flex: 1, alignItems: "center" }]}
                       onPress={() => handleToggleSubtaskCompletion(sub.id)}
@@ -1056,14 +1581,16 @@ export default function AssignmentsScreen() {
                         fa={sub.completed ? "fa-square-check" : "fa-square"}
                         emoji={sub.completed ? "☑️" : "⬜"}
                         size={14}
-                        color={
-                          sub.completed ? Colors.success : Colors.textMuted
-                        }
+                        color={sub.completed ? theme.success : theme.textMuted}
                       />
                       <Text
                         style={[
                           S.subtaskText,
-                          sub.completed && S.subtaskTextDone,
+                          { color: theme.textPrimary },
+                          sub.completed && [
+                            S.subtaskTextDone,
+                            { color: theme.textMuted },
+                          ],
                           { marginLeft: 8 },
                         ]}
                         numberOfLines={1}
@@ -1078,25 +1605,33 @@ export default function AssignmentsScreen() {
                         fa="fa-xmark"
                         emoji=""
                         size={16}
-                        color={Colors.danger}
+                        color={theme.danger}
                       />
                     </TouchableOpacity>
                   </View>
                 ))}
 
-                <Text style={S.fieldLabel}>Deadline</Text>
+                <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                  Deadline
+                </Text>
                 <View style={styles.dateInputContainer}>
                   <TextInput
                     ref={editDateInputRef}
                     style={[
                       styles.styledDateInput,
-                      { flex: 1, marginBottom: 0 },
+                      {
+                        flex: 1,
+                        marginBottom: 0,
+                        backgroundColor: theme.inputBg,
+                        color: theme.textPrimary,
+                        borderColor: theme.borderLight,
+                      },
                     ]}
                     value={editingTask.dueDate}
                     onChangeText={(t) =>
                       setEditingTask({ ...editingTask, dueDate: t })
                     }
-                    placeholderTextColor={Colors.textMuted}
+                    placeholderTextColor={theme.textMuted}
                     {...(Platform.OS === "web"
                       ? ({ type: "date" } as any)
                       : {})}
@@ -1123,7 +1658,13 @@ export default function AssignmentsScreen() {
                     />
                   )}
                   <TouchableOpacity
-                    style={styles.calendarIconButton}
+                    style={[
+                      styles.calendarIconButton,
+                      {
+                        backgroundColor: theme.primaryLight,
+                        borderColor: theme.borderLight,
+                      },
+                    ]}
                     onPress={() => {
                       if (Platform.OS === "web") {
                         if (editDateInputRef.current) {
@@ -1140,7 +1681,7 @@ export default function AssignmentsScreen() {
                       fa="fa-calendar-days"
                       emoji="📅"
                       size={18}
-                      color={Colors.primary}
+                      color={theme.primary}
                     />
                   </TouchableOpacity>
                 </View>
@@ -1152,11 +1693,17 @@ export default function AssignmentsScreen() {
                   ]}
                 >
                   <TouchableOpacity
-                    style={
+                    style={[
                       editingTask.status === "completed"
                         ? S.btnWarning
-                        : S.btnDanger
-                    }
+                        : S.btnDanger,
+                      {
+                        backgroundColor:
+                          editingTask.status === "completed"
+                            ? theme.warning
+                            : theme.danger,
+                      },
+                    ]}
                     onPress={promptArchiveOrDeleteTask}
                   >
                     <Text style={S.btnWhiteText}>
@@ -1168,13 +1715,20 @@ export default function AssignmentsScreen() {
 
                   <View style={[S.row, { gap: 10 }]}>
                     <TouchableOpacity
-                      style={S.btnCancel}
+                      style={[S.btnCancel, { backgroundColor: theme.inputBg }]}
                       onPress={() => setEditModalVisible(false)}
                     >
-                      <Text style={S.btnCancelText}>Cancel</Text>
+                      <Text
+                        style={[
+                          S.btnCancelText,
+                          { color: theme.textSecondary },
+                        ]}
+                      >
+                        Cancel
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={S.btnPrimary}
+                      style={[S.btnPrimary, { backgroundColor: theme.primary }]}
                       onPress={promptSaveEditedTask}
                     >
                       <Text style={S.btnPrimaryText}>Save</Text>
@@ -1195,9 +1749,23 @@ export default function AssignmentsScreen() {
         statusBarTranslucent
       >
         <View style={styles.confirmModalOverlay}>
-          <View style={styles.confirmCard}>
-            <Text style={styles.confirmTitle}>{confirmConfig.title}</Text>
-            <Text style={styles.confirmMessage}>{confirmConfig.message}</Text>
+          <View
+            style={[
+              styles.confirmCard,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderLight,
+              },
+            ]}
+          >
+            <Text style={[styles.confirmTitle, { color: theme.textPrimary }]}>
+              {confirmConfig.title}
+            </Text>
+            <Text
+              style={[styles.confirmMessage, { color: theme.textSecondary }]}
+            >
+              {confirmConfig.message}
+            </Text>
 
             <View
               style={[
@@ -1207,17 +1775,27 @@ export default function AssignmentsScreen() {
             >
               {confirmConfig.type !== "error" && (
                 <TouchableOpacity
-                  style={S.btnCancel}
+                  style={[S.btnCancel, { backgroundColor: theme.inputBg }]}
                   onPress={() => setConfirmModalVisible(false)}
                 >
-                  <Text style={S.btnCancelText}>Cancel</Text>
+                  <Text
+                    style={[S.btnCancelText, { color: theme.textSecondary }]}
+                  >
+                    Cancel
+                  </Text>
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity
-                style={
-                  confirmConfig.type === "delete" ? S.btnDanger : S.btnPrimary
-                }
+                style={[
+                  confirmConfig.type === "delete" ? S.btnDanger : S.btnPrimary,
+                  {
+                    backgroundColor:
+                      confirmConfig.type === "delete"
+                        ? theme.danger
+                        : theme.primary,
+                  },
+                ]}
                 onPress={confirmConfig.onConfirm}
               >
                 <Text style={S.btnWhiteText}>
@@ -1237,7 +1815,6 @@ export default function AssignmentsScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Instagram-style clean app header top bar
   instaHeader: {
     backgroundColor: Colors.cardBg,
     borderRadius: Radius.lg,
@@ -1270,8 +1847,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     color: Colors.textPrimary,
   },
-
-  // Filters Row
   filtersRow: {
     flexDirection: "row",
     gap: 10,
@@ -1320,7 +1895,6 @@ const styles = StyleSheet.create({
     zIndex: 9999,
     overflow: "hidden",
   },
-
   tab: {
     flexDirection: "row",
     alignItems: "center",
@@ -1343,8 +1917,6 @@ const styles = StyleSheet.create({
   tabTextActive: {
     color: "#ffffff",
   },
-
-  // Urgency indicator badges & card highlights
   deadlineBadgeRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1390,23 +1962,6 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: "#d97706",
   },
-  cardLate: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#dc2626",
-    backgroundColor: "#fff5f5",
-  },
-  cardToday: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#dc2626",
-    backgroundColor: "#fff5f5",
-  },
-  cardDueSoon: {
-    borderLeftWidth: 4,
-    borderLeftColor: "#f59e0b",
-    backgroundColor: "#fffbeb",
-  },
-
-  // Date input wrapper with calendar icon button & stylized picker box
   dateInputContainer: {
     flexDirection: "row",
     alignItems: "center",
@@ -1432,8 +1987,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-
-  // Confirmation Modal Overlay & Card (Rendered at top-most level)
   confirmModalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.65)",
@@ -1467,8 +2020,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     marginBottom: 16,
   },
-
-  // Dropdown Select Menu Styles (Matched to index.tsx)
   dropdownSelectButton: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -1508,15 +2059,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: Colors.borderLight,
   },
-  dropdownItemSelected: {
-    backgroundColor: Colors.primaryLight,
-  },
   dropdownItemText: {
     fontSize: 14,
     color: Colors.textPrimary,
-  },
-  dropdownItemTextSelected: {
-    fontWeight: "bold",
-    color: Colors.primary,
   },
 });

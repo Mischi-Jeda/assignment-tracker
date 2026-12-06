@@ -1,9 +1,11 @@
 // src/app/classes.tsx
 import { AppIcon, IconLabel } from "@/components/icon-label";
 import LoadingOverlay from "@/components/loading-overlay";
+import { SkeletonBlock } from "@/components/skeleton";
 import { ClassOption, useTasks } from "@/context/task-context";
+import { AppTheme, useAppTheme } from "@/context/theme-context";
 import { Colors, Radius, S } from "@/styles/shared";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -39,22 +41,133 @@ function FaIcon({
   fa,
   emoji,
   size = 16,
-  color = Colors.textPrimary,
+  color,
 }: {
   fa: string;
   emoji: string;
   size?: number;
   color?: string;
 }) {
+  const { theme } = useAppTheme();
   void emoji;
-  return <AppIcon name={fa} size={size} color={color} />;
+  return <AppIcon name={fa} size={size} color={color ?? theme.textPrimary} />;
+}
+
+// ── Skeleton for Classes Screen ─────────────────────────────────
+function ClassesSkeleton({ theme }: { theme: AppTheme }) {
+  return (
+    <View>
+      {/* Title & Subtitle Skeleton */}
+      <View style={[S.row, { marginBottom: 6, gap: 8 }]}>
+        <SkeletonBlock width={20} height={20} borderRadius={6} />
+        <SkeletonBlock width={190} height={24} borderRadius={6} />
+      </View>
+      <SkeletonBlock
+        width={220}
+        height={14}
+        borderRadius={4}
+        style={{ marginBottom: 16 }}
+      />
+
+      {/* Active Classes Section Skeleton */}
+      <View style={[S.row, { marginBottom: 12, gap: 8 }]}>
+        <SkeletonBlock width={14} height={14} borderRadius={4} />
+        <SkeletonBlock width={135} height={16} borderRadius={6} />
+      </View>
+
+      {[0, 1, 2].map((item) => (
+        <View
+          key={item}
+          style={[
+            styles.classCard,
+            { backgroundColor: theme.cardBg, borderColor: theme.borderLight },
+          ]}
+        >
+          <SkeletonBlock
+            width={44}
+            height={44}
+            borderRadius={22}
+            style={{ marginRight: 12 }}
+          />
+          <View style={{ flex: 1, gap: 6 }}>
+            <SkeletonBlock width="65%" height={15} borderRadius={4} />
+            <SkeletonBlock width="48%" height={12} borderRadius={4} />
+            <SkeletonBlock width="35%" height={11} borderRadius={4} />
+          </View>
+          <SkeletonBlock width={12} height={12} borderRadius={4} />
+        </View>
+      ))}
+
+      {/* Archived Classes Section Skeleton */}
+      <View style={[S.row, { marginBottom: 12, marginTop: 24, gap: 8 }]}>
+        <SkeletonBlock width={14} height={14} borderRadius={4} />
+        <SkeletonBlock width={145} height={16} borderRadius={6} />
+      </View>
+
+      {[0, 1].map((item) => (
+        <View
+          key={item}
+          style={[
+            styles.classCard,
+            styles.archivedCard,
+            {
+              backgroundColor: theme.pageBg,
+              borderColor: theme.borderLight,
+              borderLeftColor: theme.textMuted,
+              opacity: 0.7,
+            },
+          ]}
+        >
+          <SkeletonBlock
+            width={44}
+            height={44}
+            borderRadius={22}
+            style={{ marginRight: 12 }}
+          />
+          <View style={{ flex: 1, gap: 6 }}>
+            <SkeletonBlock width="60%" height={15} borderRadius={4} />
+            <SkeletonBlock width="42%" height={12} borderRadius={4} />
+            <SkeletonBlock width="30%" height={11} borderRadius={4} />
+          </View>
+          <SkeletonBlock width={12} height={12} borderRadius={4} />
+        </View>
+      ))}
+    </View>
+  );
 }
 
 export default function ClassesScreen() {
-  const { classes, addClass, updateClass, archiveClass, deleteClass } =
-    useTasks();
-  const activeClasses = classes.filter((c) => !c.isArchived);
-  const archivedClasses = classes.filter((c) => c.isArchived);
+  const { theme } = useAppTheme();
+
+  const taskContext = useTasks() as any;
+  const {
+    classes = [],
+    addClass,
+    updateClass,
+    archiveClass,
+    deleteClass,
+  } = taskContext;
+
+  // ── Page skeleton loading state ───────────────────────────────
+  const [isPageLoading, setIsPageLoading] = useState(true);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsPageLoading(false);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const isLoading = Boolean(
+    taskContext?.isLoading ?? taskContext?.loading ?? isPageLoading,
+  );
+
+  const activeClasses: ClassOption[] = classes.filter(
+    (c: ClassOption) => !c.isArchived,
+  );
+  const archivedClasses: ClassOption[] = classes.filter(
+    (c: ClassOption) => c.isArchived,
+  );
 
   const [isSaving, setIsSaving] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -71,7 +184,6 @@ export default function ClassesScreen() {
   const [confirmConfig, setConfirmConfig] = useState({
     title: "",
     message: "",
-    // 🔥 Added "error"
     type: "save" as "save" | "archive" | "delete" | "error",
     onConfirm: () => {},
   });
@@ -97,7 +209,6 @@ export default function ClassesScreen() {
   };
 
   const promptSaveClass = () => {
-    // 🔥 Error Modal Logic
     if (!className.trim() || !instructor.trim()) {
       setConfirmConfig({
         title: "Missing Fields",
@@ -183,176 +294,245 @@ export default function ClassesScreen() {
   };
 
   return (
-    <View style={S.screen}>
+    <View style={[S.screen, { backgroundColor: theme.pageBg }]}>
       <ScrollView contentContainerStyle={S.scroll}>
-        {/* ── 1. Clean Instagram-Style App Header (TaskFlow) ── */}
-        <View style={styles.instaHeader}>
+        {/* ── 1. Clean Instagram-Style App Header ── */}
+        <View
+          style={[
+            styles.instaHeader,
+            { backgroundColor: theme.cardBg, borderColor: theme.borderLight },
+          ]}
+        >
           <View style={styles.instaBrandGroup}>
-            <View style={styles.instaIconContainer}>
+            <View
+              style={[
+                styles.instaIconContainer,
+                { backgroundColor: theme.primaryLight },
+              ]}
+            >
               <FaIcon
                 fa="fa-graduation-cap"
                 emoji="🎓"
                 size={18}
-                color={Colors.primary}
+                color={theme.primary}
               />
             </View>
-            <Text style={styles.instaAppName}>Assignment Tracker</Text>
+            <Text style={[styles.instaAppName, { color: theme.textPrimary }]}>
+              Assignment Tracker
+            </Text>
           </View>
         </View>
 
-        {/* ── 2. Original Classes Header ── */}
-        <View style={[S.row, { marginBottom: 4, gap: 8 }]}>
-          <FaIcon
-            fa="fa-graduation-cap"
-            emoji="🎓"
-            size={20}
-            color={Colors.primary}
-          />
-          <Text style={S.pageTitle}>Classes & Subjects</Text>
-        </View>
-        <Text style={[S.pageSubtitle, { marginBottom: 16 }]}>
-          Manage and view your enrolled classes.
-        </Text>
-
-        {/* ── Active classes ── */}
-        <View style={[S.row, { marginBottom: 12, gap: 6 }]}>
-          <FaIcon
-            fa="fa-bookmark"
-            emoji="🔖"
-            size={14}
-            color={Colors.primary}
-          />
-          <Text style={[S.sectionHeaderFirst, { margin: 0 }]}>
-            Active Classes ({activeClasses.length})
-          </Text>
-        </View>
-
-        {activeClasses.length === 0 ? (
-          <Text style={S.emptyText}>No active classes found.</Text>
+        {isLoading ? (
+          <ClassesSkeleton theme={theme} />
         ) : (
-          activeClasses.map((item: any) => (
-            <TouchableOpacity
-              key={item.id}
+          <>
+            {/* ── 2. Classes Header ── */}
+            <View style={[S.row, { marginBottom: 4, gap: 8 }]}>
+              <FaIcon
+                fa="fa-graduation-cap"
+                emoji="🎓"
+                size={20}
+                color={theme.primary}
+              />
+              <Text style={[S.pageTitle, { color: theme.textPrimary }]}>
+                Classes & Subjects
+              </Text>
+            </View>
+            <Text
               style={[
-                styles.classCard,
-                { borderLeftColor: item.color || Colors.primary },
+                S.pageSubtitle,
+                { marginBottom: 16, color: theme.textSecondary },
               ]}
-              onPress={() => openEditModal(item)}
-              activeOpacity={0.75}
             >
-              <View
-                style={[
-                  styles.classIconCircle,
-                  { backgroundColor: (item.color || Colors.primary) + "20" },
-                ]}
-              >
-                <AppIcon
-                  name={item.icon || "fa-bookmark"}
-                  size={20}
-                  color={item.color || Colors.primary}
-                />
-              </View>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text style={styles.className} numberOfLines={1}>
-                  {item.name}
-                </Text>
-                <Text style={styles.classInstructor} numberOfLines={1}>
-                  <FaIcon
-                    fa="fa-chalkboard-user"
-                    emoji="👨‍🏫"
-                    size={11}
-                    color={Colors.textMedium}
-                  />{" "}
-                  {item.instructor}
-                </Text>
-                <Text style={styles.classRoom} numberOfLines={1}>
-                  <FaIcon
-                    fa="fa-location-dot"
-                    emoji="📍"
-                    size={11}
-                    color={Colors.textSecondary}
-                  />{" "}
-                  {item.room || "TBA"}
-                </Text>
-              </View>
+              Manage and view your enrolled classes.
+            </Text>
+
+            {/* ── Active classes ── */}
+            <View style={[S.row, { marginBottom: 12, gap: 6 }]}>
               <FaIcon
-                fa="fa-chevron-right"
-                emoji="›"
+                fa="fa-bookmark"
+                emoji="🔖"
                 size={14}
-                color={Colors.textMuted}
+                color={theme.primary}
               />
-            </TouchableOpacity>
-          ))
-        )}
-
-        {/* ── Archived classes ── */}
-        <View style={[S.row, { marginBottom: 12, marginTop: 24, gap: 6 }]}>
-          <FaIcon
-            fa="fa-box-archive"
-            emoji="📦"
-            size={14}
-            color={Colors.textSecondary}
-          />
-          <Text
-            style={[
-              S.sectionHeaderFirst,
-              { margin: 0, color: Colors.textSecondary },
-            ]}
-          >
-            Archived Classes ({archivedClasses.length})
-          </Text>
-        </View>
-
-        {archivedClasses.length === 0 ? (
-          <Text style={S.emptyText}>No archived classes.</Text>
-        ) : (
-          archivedClasses.map((item: any) => (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.classCard, styles.archivedCard]}
-              onPress={() => openEditModal(item)}
-              activeOpacity={0.75}
-            >
-              <View
+              <Text
                 style={[
-                  styles.classIconCircle,
-                  { backgroundColor: Colors.inputBg },
+                  S.sectionHeaderFirst,
+                  { margin: 0, color: theme.textPrimary },
                 ]}
               >
-                <AppIcon
-                  name={item.icon || "fa-box-archive"}
-                  size={20}
-                  color={Colors.textSecondary}
-                />
-              </View>
-              <View style={{ flex: 1, marginRight: 8 }}>
-                <Text
-                  style={[styles.className, { color: Colors.textSecondary }]}
-                  numberOfLines={1}
+                Active Classes ({activeClasses.length})
+              </Text>
+            </View>
+
+            {activeClasses.length === 0 ? (
+              <Text style={[S.emptyText, { color: theme.textSecondary }]}>
+                No active classes found.
+              </Text>
+            ) : (
+              activeClasses.map((item: any) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.classCard,
+                    {
+                      backgroundColor: theme.cardBg,
+                      borderColor: theme.borderLight,
+                      borderLeftColor: item.color || theme.primary,
+                    },
+                  ]}
+                  onPress={() => openEditModal(item)}
+                  activeOpacity={0.75}
                 >
-                  {item.name}
-                </Text>
-                <Text style={styles.classInstructor} numberOfLines={1}>
-                  {item.instructor}
-                </Text>
-                <Text style={styles.classRoom} numberOfLines={1}>
-                  {item.room || "TBA"}
-                </Text>
-              </View>
+                  <View
+                    style={[
+                      styles.classIconCircle,
+                      {
+                        backgroundColor: (item.color || theme.primary) + "20",
+                      },
+                    ]}
+                  >
+                    <AppIcon
+                      name={item.icon || "fa-bookmark"}
+                      size={20}
+                      color={item.color || theme.primary}
+                    />
+                  </View>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text
+                      style={[styles.className, { color: theme.textPrimary }]}
+                      numberOfLines={1}
+                    >
+                      {item.name}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.classInstructor,
+                        { color: theme.textMedium },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      <FaIcon
+                        fa="fa-chalkboard-user"
+                        emoji="👨‍🏫"
+                        size={11}
+                        color={theme.textMedium}
+                      />{" "}
+                      {item.instructor}
+                    </Text>
+                    <Text
+                      style={[styles.classRoom, { color: theme.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      <FaIcon
+                        fa="fa-location-dot"
+                        emoji="📍"
+                        size={11}
+                        color={theme.textSecondary}
+                      />{" "}
+                      {item.room || "TBA"}
+                    </Text>
+                  </View>
+                  <FaIcon
+                    fa="fa-chevron-right"
+                    emoji="›"
+                    size={14}
+                    color={theme.textMuted}
+                  />
+                </TouchableOpacity>
+              ))
+            )}
+
+            {/* ── Archived classes ── */}
+            <View style={[S.row, { marginBottom: 12, marginTop: 24, gap: 6 }]}>
               <FaIcon
-                fa="fa-chevron-right"
-                emoji="›"
+                fa="fa-box-archive"
+                emoji="📦"
                 size={14}
-                color={Colors.textMuted}
+                color={theme.textSecondary}
               />
-            </TouchableOpacity>
-          ))
+              <Text
+                style={[
+                  S.sectionHeaderFirst,
+                  { margin: 0, color: theme.textSecondary },
+                ]}
+              >
+                Archived Classes ({archivedClasses.length})
+              </Text>
+            </View>
+
+            {archivedClasses.length === 0 ? (
+              <Text style={[S.emptyText, { color: theme.textSecondary }]}>
+                No archived classes.
+              </Text>
+            ) : (
+              archivedClasses.map((item: any) => (
+                <TouchableOpacity
+                  key={item.id}
+                  style={[
+                    styles.classCard,
+                    styles.archivedCard,
+                    {
+                      backgroundColor: theme.pageBg,
+                      borderColor: theme.borderLight,
+                      borderLeftColor: theme.textMuted,
+                    },
+                  ]}
+                  onPress={() => openEditModal(item)}
+                  activeOpacity={0.75}
+                >
+                  <View
+                    style={[
+                      styles.classIconCircle,
+                      { backgroundColor: theme.inputBg },
+                    ]}
+                  >
+                    <AppIcon
+                      name={item.icon || "fa-box-archive"}
+                      size={20}
+                      color={theme.textSecondary}
+                    />
+                  </View>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text
+                      style={[styles.className, { color: theme.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {item.name}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.classInstructor,
+                        { color: theme.textMedium },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.instructor}
+                    </Text>
+                    <Text
+                      style={[styles.classRoom, { color: theme.textSecondary }]}
+                      numberOfLines={1}
+                    >
+                      {item.room || "TBA"}
+                    </Text>
+                  </View>
+                  <FaIcon
+                    fa="fa-chevron-right"
+                    emoji="›"
+                    size={14}
+                    color={theme.textMuted}
+                  />
+                </TouchableOpacity>
+              ))
+            )}
+          </>
         )}
       </ScrollView>
 
       {/* ── FAB ── */}
       <TouchableOpacity
-        style={S.fab}
+        style={[S.fab, { backgroundColor: theme.primary }]}
         onPress={openAddModal}
         activeOpacity={0.85}
       >
@@ -365,41 +545,80 @@ export default function ClassesScreen() {
       {/* ══ Modal: Add / Edit Class ══ */}
       <Modal visible={modalVisible} transparent animationType="fade">
         <View style={S.modalOverlay}>
-          <View style={[S.modalCard, { maxHeight: "92%" }]}>
-            <Text style={S.modalTitle}>
+          <View
+            style={[
+              S.modalCard,
+              {
+                maxHeight: "92%",
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderLight,
+                borderWidth: 1,
+              },
+            ]}
+          >
+            <Text style={[S.modalTitle, { color: theme.textPrimary }]}>
               {editingClass ? "Edit Subject / Class" : "Add New Subject"}
             </Text>
 
             <ScrollView showsVerticalScrollIndicator={false}>
-              <Text style={S.fieldLabel}>Subject / Class Name *</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Subject / Class Name *
+              </Text>
               <TextInput
-                style={S.input}
+                style={[
+                  S.input,
+                  {
+                    backgroundColor: theme.inputBg,
+                    color: theme.textPrimary,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
                 placeholder="e.g. Quantitative Research"
                 value={className}
                 onChangeText={setClassName}
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={theme.textMuted}
               />
 
-              <Text style={S.fieldLabel}>Instructor Name *</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Instructor Name *
+              </Text>
               <TextInput
-                style={S.input}
+                style={[
+                  S.input,
+                  {
+                    backgroundColor: theme.inputBg,
+                    color: theme.textPrimary,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
                 placeholder="e.g. Ed Neil Maratas"
                 value={instructor}
                 onChangeText={setInstructor}
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={theme.textMuted}
               />
 
-              <Text style={S.fieldLabel}>Room / Location (Optional)</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Room / Location (Optional)
+              </Text>
               <TextInput
-                style={S.input}
+                style={[
+                  S.input,
+                  {
+                    backgroundColor: theme.inputBg,
+                    color: theme.textPrimary,
+                    borderColor: theme.borderLight,
+                  },
+                ]}
                 placeholder="e.g. Room 302 or Online"
                 value={room}
                 onChangeText={setRoom}
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={theme.textMuted}
               />
 
               {/* Color picker */}
-              <Text style={S.fieldLabel}>Theme Color</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Theme Color
+              </Text>
               <View style={styles.pickerRow}>
                 {COLOR_OPTIONS.map((color) => (
                   <Pressable
@@ -407,7 +626,10 @@ export default function ClassesScreen() {
                     style={[
                       styles.colorCircle,
                       { backgroundColor: color },
-                      selectedColor === color && styles.selectedColorCircle,
+                      selectedColor === color && [
+                        styles.selectedColorCircle,
+                        { borderColor: theme.textPrimary },
+                      ],
                     ]}
                     onPress={() => setSelectedColor(color)}
                   />
@@ -415,18 +637,30 @@ export default function ClassesScreen() {
               </View>
 
               {/* Icon picker */}
-              <Text style={S.fieldLabel}>Icon</Text>
+              <Text style={[S.fieldLabel, { color: theme.textSecondary }]}>
+                Icon
+              </Text>
               <View style={styles.pickerRow}>
                 {ICON_OPTIONS.map((icon) => (
                   <Pressable
                     key={icon}
                     style={[
                       styles.iconBox,
-                      selectedIcon === icon && styles.selectedIconBox,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.borderLight,
+                      },
+                      selectedIcon === icon && [
+                        styles.selectedIconBox,
+                        {
+                          backgroundColor: theme.primaryLight,
+                          borderColor: theme.primary,
+                        },
+                      ],
                     ]}
                     onPress={() => setSelectedIcon(icon)}
                   >
-                    <AppIcon name={icon} size={18} color={Colors.primary} />
+                    <AppIcon name={icon} size={18} color={theme.primary} />
                   </Pressable>
                 ))}
               </View>
@@ -438,7 +672,7 @@ export default function ClassesScreen() {
                 {editingClass ? (
                   <View style={[S.row, { gap: 6 }]}>
                     <TouchableOpacity
-                      style={S.btnWarning}
+                      style={[S.btnWarning, { backgroundColor: theme.warning }]}
                       onPress={promptArchiveClass}
                     >
                       <Text style={S.btnWhiteText}>
@@ -446,7 +680,7 @@ export default function ClassesScreen() {
                       </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={S.btnDanger}
+                      style={[S.btnDanger, { backgroundColor: theme.danger }]}
                       onPress={promptDeleteClass}
                     >
                       <Text style={S.btnWhiteText}>Delete</Text>
@@ -458,13 +692,17 @@ export default function ClassesScreen() {
 
                 <View style={[S.row, { gap: 8 }]}>
                   <TouchableOpacity
-                    style={S.btnCancel}
+                    style={[S.btnCancel, { backgroundColor: theme.inputBg }]}
                     onPress={() => setModalVisible(false)}
                   >
-                    <Text style={S.btnCancelText}>Cancel</Text>
+                    <Text
+                      style={[S.btnCancelText, { color: theme.textSecondary }]}
+                    >
+                      Cancel
+                    </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={S.btnPrimary}
+                    style={[S.btnPrimary, { backgroundColor: theme.primary }]}
                     onPress={promptSaveClass}
                   >
                     <Text style={S.btnPrimaryText}>
@@ -486,9 +724,23 @@ export default function ClassesScreen() {
         statusBarTranslucent
       >
         <View style={styles.confirmModalOverlay}>
-          <View style={styles.confirmCard}>
-            <Text style={styles.confirmTitle}>{confirmConfig.title}</Text>
-            <Text style={styles.confirmMessage}>{confirmConfig.message}</Text>
+          <View
+            style={[
+              styles.confirmCard,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.borderLight,
+              },
+            ]}
+          >
+            <Text style={[styles.confirmTitle, { color: theme.textPrimary }]}>
+              {confirmConfig.title}
+            </Text>
+            <Text
+              style={[styles.confirmMessage, { color: theme.textSecondary }]}
+            >
+              {confirmConfig.message}
+            </Text>
 
             <View
               style={[
@@ -496,24 +748,32 @@ export default function ClassesScreen() {
                 { justifyContent: "flex-end", gap: 10, marginTop: 16 },
               ]}
             >
-              {/* 🔥 Hide Cancel button if it's an error */}
               {confirmConfig.type !== "error" && (
                 <TouchableOpacity
-                  style={S.btnCancel}
+                  style={[S.btnCancel, { backgroundColor: theme.inputBg }]}
                   onPress={() => setConfirmModalVisible(false)}
                 >
-                  <Text style={S.btnCancelText}>Cancel</Text>
+                  <Text
+                    style={[S.btnCancelText, { color: theme.textSecondary }]}
+                  >
+                    Cancel
+                  </Text>
                 </TouchableOpacity>
               )}
 
               <TouchableOpacity
-                style={
-                  confirmConfig.type === "delete" ? S.btnDanger : S.btnPrimary
-                }
+                style={[
+                  confirmConfig.type === "delete" ? S.btnDanger : S.btnPrimary,
+                  {
+                    backgroundColor:
+                      confirmConfig.type === "delete"
+                        ? theme.danger
+                        : theme.primary,
+                  },
+                ]}
                 onPress={confirmConfig.onConfirm}
               >
                 <Text style={S.btnWhiteText}>
-                  {/* 🔥 Change button text based on type */}
                   {confirmConfig.type === "delete"
                     ? "Confirm"
                     : confirmConfig.type === "error"
@@ -530,7 +790,6 @@ export default function ClassesScreen() {
 }
 
 const styles = StyleSheet.create({
-  // Instagram-style clean app header top bar
   instaHeader: {
     backgroundColor: Colors.cardBg,
     borderRadius: Radius.lg,
@@ -563,7 +822,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     color: Colors.textPrimary,
   },
-
   classCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -637,8 +895,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: Colors.primary,
   },
-
-  // Confirmation Modal Overlay & Card
   confirmModalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.65)",

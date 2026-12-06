@@ -1,4 +1,3 @@
-
 import { Colors } from "@/styles/shared";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
@@ -9,13 +8,12 @@ import {
   faCalendarDay,
   faCalendarDays,
   faChalkboardUser,
+  faChevronDown,
   faChevronRight,
+  faChevronUp,
   faCircleCheck,
-  faCircleQuestion,
   faCircleUser,
   faClipboardList,
-  faChevronDown,
-  faChevronUp,
   faGear,
   faGraduationCap,
   faHourglassHalf,
@@ -23,13 +21,15 @@ import {
   faList,
   faLocationDot,
   faMessage,
+  faMoon,
   faPen,
   faPlus,
   faRightFromBracket,
   faSquare,
   faSquareCheck,
+  faSun,
   faUser,
-  faXmark,
+  faXmark
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-native-fontawesome";
 import {
@@ -62,11 +62,13 @@ const icons: Record<string, IconDefinition> = {
   "fa-list": faList,
   "fa-location-dot": faLocationDot,
   "fa-message": faMessage,
+  "fa-moon": faMoon,
   "fa-pen": faPen,
   "fa-plus": faPlus,
   "fa-right-from-bracket": faRightFromBracket,
   "fa-square": faSquare,
   "fa-square-check": faSquareCheck,
+  "fa-sun": faSun,
   "fa-user": faUser,
   "fa-xmark": faXmark,
 };

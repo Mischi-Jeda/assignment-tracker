@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { TaskProvider } from "../context/task-context";
+import { ThemeProvider, useAppTheme } from "../context/theme-context";
 import { UserProvider, useUser } from "../context/user-context";
 import { Colors, Radius } from "../styles/shared";
 
@@ -30,7 +31,6 @@ function MainLayout() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // 🔥 State for our custom feedback modal
   const [feedbackModal, setFeedbackModal] = useState({
     visible: false,
     title: "",
@@ -41,13 +41,13 @@ function MainLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { isLoggedIn, isLoadingSession } = useUser();
+  const { theme } = useAppTheme();
 
   const formatUsernameToEmail = (username: string) => {
     const cleanUsername = username.trim().toLowerCase().replace(/\s+/g, "");
     return `${cleanUsername}@app.com`;
   };
 
-  // Helper to easily trigger the modal
   const showFeedback = (title: string, message: string, isError = false) => {
     setFeedbackModal({ visible: true, title, message, isError });
   };
@@ -114,15 +114,12 @@ function MainLayout() {
             console.error("Profile creation failed:", profileError);
         }
 
-        // 🔥 NEW: Kill the auto-session immediately!
         await supabase.auth.signOut();
 
-        // Reset form to Login mode
         setIsSignUp(false);
         setPasswordInput("");
         setConfirmPasswordInput("");
 
-        // Show success modal
         showFeedback(
           "Account Created",
           "Your account is ready! Please log in with your new credentials.",
@@ -134,7 +131,7 @@ function MainLayout() {
           password: passwordInput,
         });
         if (error) throw error;
-        // UserProvider automatically handles the redirect on login success
+        void data;
       }
     } catch (error: any) {
       console.error("Auth error:", error);
@@ -150,68 +147,101 @@ function MainLayout() {
 
   if (isLoadingSession) {
     return (
-      <View style={styles.loginContainer}>
-        <ActivityIndicator size="large" color={Colors.primary} />
+      <View style={[styles.loginContainer, { backgroundColor: theme.pageBg }]}>
+        <ActivityIndicator size="large" color={theme.primary} />
       </View>
     );
   }
 
   if (!isLoggedIn) {
     return (
-      <View style={styles.loginContainer}>
-        <View style={styles.loginCard}>
-          <View style={styles.avatarContainer}>
-            <AppIcon name="fa-circle-user" size={28} color={Colors.primary} />
+      <View style={[styles.loginContainer, { backgroundColor: theme.pageBg }]}>
+        <View
+          style={[
+            styles.loginCard,
+            {
+              backgroundColor: theme.cardBg,
+              borderColor: theme.borderLight,
+              borderWidth: 1,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.avatarContainer,
+              { backgroundColor: theme.primaryLight },
+            ]}
+          >
+            <AppIcon name="fa-graduation-cap" size={28} color={theme.primary} />
           </View>
 
-          <Text style={styles.loginTitle}>
-            {isSignUp ? "Create Account" : "HELLO MABUHAY!"}
+          <Text style={[styles.loginTitle, { color: theme.textPrimary }]}>
+            {isSignUp ? "Create Account" : "Assignment Tracker"}
           </Text>
-          <Text style={styles.loginSubtitle}>
+          <Text style={[styles.loginSubtitle, { color: theme.textSecondary }]}>
             {isSignUp ? "Just a simple signup" : "simple log in"}
           </Text>
 
           <View style={{ marginBottom: 16 }}>
-            <Text style={styles.label}>Username</Text>
+            <Text style={[styles.label, { color: theme.textPrimary }]}>
+              Username
+            </Text>
             <TextInput
-              style={styles.input}
+              style={[
+                styles.input,
+                { backgroundColor: theme.inputBg, color: theme.textPrimary },
+              ]}
               value={usernameInput}
               onChangeText={setUsernameInput}
               placeholder="Enter unique username"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={theme.textMuted}
               autoCapitalize="none"
               autoCorrect={false}
             />
           </View>
 
           <View style={{ marginBottom: 16 }}>
-            <Text style={styles.label}>Password</Text>
+            <Text style={[styles.label, { color: theme.textPrimary }]}>
+              Password
+            </Text>
             <TextInput
-              style={styles.input}
+              style={[
+                styles.input,
+                { backgroundColor: theme.inputBg, color: theme.textPrimary },
+              ]}
               value={passwordInput}
               onChangeText={setPasswordInput}
               secureTextEntry
               placeholder="Enter password"
-              placeholderTextColor={Colors.textMuted}
+              placeholderTextColor={theme.textMuted}
             />
           </View>
 
           {isSignUp && (
             <View style={{ marginBottom: 16 }}>
-              <Text style={styles.label}>Confirm Password</Text>
+              <Text style={[styles.label, { color: theme.textPrimary }]}>
+                Confirm Password
+              </Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  { backgroundColor: theme.inputBg, color: theme.textPrimary },
+                ]}
                 value={confirmPasswordInput}
                 onChangeText={setConfirmPasswordInput}
                 secureTextEntry
                 placeholder="Confirm password"
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor={theme.textMuted}
               />
             </View>
           )}
 
           <TouchableOpacity
-            style={[styles.primaryButton, isSubmitting && { opacity: 0.7 }]}
+            style={[
+              styles.primaryButton,
+              { backgroundColor: theme.primary },
+              isSubmitting && { opacity: 0.7 },
+            ]}
             onPress={handleAuth}
             disabled={isSubmitting}
           >
@@ -228,7 +258,7 @@ function MainLayout() {
             style={{ marginTop: 20, alignItems: "center" }}
             onPress={() => setIsSignUp(!isSignUp)}
           >
-            <Text style={{ color: Colors.primary, fontWeight: "600" }}>
+            <Text style={{ color: theme.primary, fontWeight: "600" }}>
               {isSignUp
                 ? "Already have an account? Login"
                 : "Don't have an account? Sign Up"}
@@ -236,7 +266,6 @@ function MainLayout() {
           </TouchableOpacity>
         </View>
 
-        {/* 🔥 THE CUSTOM FEEDBACK MODAL 🔥 */}
         <Modal
           visible={feedbackModal.visible}
           transparent={true}
@@ -246,21 +275,36 @@ function MainLayout() {
           }
         >
           <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.borderLight,
+                  borderWidth: 1,
+                },
+              ]}
+            >
               <Text
                 style={[
                   styles.modalTitle,
-                  feedbackModal.isError && { color: Colors.danger },
+                  { color: theme.textPrimary },
+                  feedbackModal.isError && { color: theme.danger },
                 ]}
               >
                 {feedbackModal.title}
               </Text>
-              <Text style={styles.modalMessage}>{feedbackModal.message}</Text>
+              <Text
+                style={[styles.modalMessage, { color: theme.textSecondary }]}
+              >
+                {feedbackModal.message}
+              </Text>
 
               <TouchableOpacity
                 style={[
                   styles.modalButton,
-                  feedbackModal.isError && { backgroundColor: Colors.danger },
+                  { backgroundColor: theme.primary },
+                  feedbackModal.isError && { backgroundColor: theme.danger },
                 ]}
                 onPress={() =>
                   setFeedbackModal({ ...feedbackModal, visible: false })
@@ -276,12 +320,17 @@ function MainLayout() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: theme.pageBg }]}>
       <View style={styles.content}>
         <Slot />
       </View>
 
-      <View style={styles.bottomNav}>
+      <View
+        style={[
+          styles.bottomNav,
+          { backgroundColor: theme.navBg, borderTopColor: theme.navBorder },
+        ]}
+      >
         {NAV_ITEMS.map((item) => {
           const isActive =
             item.route === "/"
@@ -291,16 +340,24 @@ function MainLayout() {
           return (
             <TouchableOpacity
               key={item.route}
-              style={[styles.navItem, isActive && styles.activeNav]}
+              style={[
+                styles.navItem,
+                isActive && { backgroundColor: theme.navActive },
+              ]}
               onPress={() => router.push(item.route)}
               activeOpacity={0.75}
             >
               <IconLabel
                 name={item.faIcon}
                 label={item.label}
-                color={isActive ? Colors.navActiveIcon : Colors.navInactiveIcon}
+                color={isActive ? theme.navActiveIcon : theme.navInactiveIcon}
                 labelStyle={[
                   styles.navLabel,
+                  {
+                    color: isActive
+                      ? theme.navActiveIcon
+                      : theme.navInactiveIcon,
+                  },
                   isActive && styles.navLabelActive,
                 ]}
               />
@@ -314,16 +371,17 @@ function MainLayout() {
 
 export default function RootLayout() {
   return (
-    <UserProvider>
-      <TaskProvider>
-        <MainLayout />
-      </TaskProvider>
-    </UserProvider>
+    <ThemeProvider>
+      <UserProvider>
+        <TaskProvider>
+          <MainLayout />
+        </TaskProvider>
+      </UserProvider>
+    </ThemeProvider>
   );
 }
 
 const styles = StyleSheet.create({
-  // ... KEEP YOUR EXISTING STYLES ...
   container: {
     flex: 1,
     flexDirection: "column",
@@ -351,9 +409,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     marginHorizontal: 4,
   },
-  activeNav: {
-    backgroundColor: Colors.navActive,
-  },
   navLabel: {
     fontSize: 10,
     fontWeight: "500",
@@ -361,7 +416,6 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   navLabelActive: {
-    color: Colors.navActiveIcon,
     fontWeight: "700",
   },
   loginContainer: {
@@ -369,6 +423,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: Colors.pageBg,
+    padding: 16,
   },
   loginCard: {
     width: "90%",
@@ -430,8 +485,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
   },
-
-  // 🔥 NEW MODAL STYLES 🔥
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.4)",
