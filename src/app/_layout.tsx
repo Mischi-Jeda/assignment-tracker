@@ -1,6 +1,6 @@
 // src/app/_layout.tsx
 import { AppIcon, IconLabel } from "@/components/icon-label";
-import { supabase } from "@/lib/supabase";
+import { authFlags, supabase } from "@/lib/supabase";
 import { Slot, usePathname, useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -30,7 +30,7 @@ function MainLayout() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // 🔥 State for our custom feedback modal
+  // State for our custom feedback modal
   const [feedbackModal, setFeedbackModal] = useState({
     visible: false,
     title: "",
@@ -43,7 +43,10 @@ function MainLayout() {
   const { isLoggedIn, isLoadingSession } = useUser();
 
   const formatUsernameToEmail = (username: string) => {
-    const cleanUsername = username.trim().toLowerCase().replace(/\s+/g, "");
+    const cleanUsername = username
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, "");
     return `${cleanUsername}@app.com`;
   };
 
@@ -86,7 +89,9 @@ function MainLayout() {
     setIsSubmitting(true);
 
     try {
-      if (isSignUp) {
+            if (isSignUp) {
+        authFlags.signingUp = true;
+
         const { data: authData, error: authError } = await supabase.auth.signUp(
           {
             email: generatedEmail,
@@ -114,22 +119,20 @@ function MainLayout() {
             console.error("Profile creation failed:", profileError);
         }
 
-        // 🔥 NEW: Kill the auto-session immediately!
+        // Sign out so the user goes to the login screen
         await supabase.auth.signOut();
 
-        // Reset form to Login mode
         setIsSignUp(false);
         setPasswordInput("");
         setConfirmPasswordInput("");
 
-        // Show success modal
         showFeedback(
           "Account Created",
           "Your account is ready! Please log in with your new credentials.",
           false,
         );
-      } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
+      }else {
+        const { error } = await supabase.auth.signInWithPassword({
           email: generatedEmail,
           password: passwordInput,
         });
@@ -144,6 +147,7 @@ function MainLayout() {
         true,
       );
     } finally {
+      authFlags.signingUp = false;
       setIsSubmitting(false);
     }
   };
@@ -236,7 +240,7 @@ function MainLayout() {
           </TouchableOpacity>
         </View>
 
-        {/* 🔥 THE CUSTOM FEEDBACK MODAL 🔥 */}
+        {/* CUSTOM FEEDBACK MODAL */}
         <Modal
           visible={feedbackModal.visible}
           transparent={true}
@@ -323,7 +327,6 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  // ... KEEP YOUR EXISTING STYLES ...
   container: {
     flex: 1,
     flexDirection: "column",
@@ -431,7 +434,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 
-  // 🔥 NEW MODAL STYLES 🔥
+  // MODAL STYLES
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.4)",

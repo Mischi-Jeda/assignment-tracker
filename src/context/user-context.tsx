@@ -1,5 +1,5 @@
 // src/context/user-context.tsx
-import { supabase } from "@/lib/supabase";
+import { authFlags, supabase } from "@/lib/supabase";
 import type { User } from "@supabase/supabase-js";
 import React, { createContext, useContext, useEffect, useState } from "react";
 
@@ -47,7 +47,10 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+      } = supabase.auth.onAuthStateChange((event, session) => {
+      // Ignore the automatic login that happens during sign-up
+      if (authFlags.signingUp && event === "SIGNED_IN") return;
+
       if (session?.user) {
         setUser(toProfile(session.user));
         setIsLoggedIn(true);

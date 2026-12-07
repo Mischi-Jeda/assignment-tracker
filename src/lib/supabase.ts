@@ -35,3 +35,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: false,
   },
 });
+
+// While true, the automatic login after sign-up is ignored by the app
+export const authFlags = { signingUp: false };
