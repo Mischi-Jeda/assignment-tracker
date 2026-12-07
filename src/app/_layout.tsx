@@ -1,6 +1,6 @@
 // src/app/_layout.tsx
 import { AppIcon, IconLabel } from "@/components/icon-label";
-import { supabase } from "@/lib/supabase";
+import { authFlags, supabase } from "@/lib/supabase";
 import { Slot, usePathname, useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -31,6 +31,7 @@ function MainLayout() {
   const [isSignUp, setIsSignUp] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // State for our custom feedback modal
   const [feedbackModal, setFeedbackModal] = useState({
     visible: false,
     title: "",
@@ -44,7 +45,10 @@ function MainLayout() {
   const { theme } = useAppTheme();
 
   const formatUsernameToEmail = (username: string) => {
-    const cleanUsername = username.trim().toLowerCase().replace(/\s+/g, "");
+    const cleanUsername = username
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, "");
     return `${cleanUsername}@app.com`;
   };
 
@@ -87,6 +91,8 @@ function MainLayout() {
 
     try {
       if (isSignUp) {
+        authFlags.signingUp = true;
+
         const { data: authData, error: authError } = await supabase.auth.signUp(
           {
             email: generatedEmail,
@@ -114,6 +120,7 @@ function MainLayout() {
             console.error("Profile creation failed:", profileError);
         }
 
+        // Sign out so the user goes to the login screen
         await supabase.auth.signOut();
 
         setIsSignUp(false);
@@ -126,12 +133,12 @@ function MainLayout() {
           false,
         );
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
+        const { error } = await supabase.auth.signInWithPassword({
           email: generatedEmail,
           password: passwordInput,
         });
         if (error) throw error;
-        void data;
+        // UserProvider automatically handles the redirect on login success
       }
     } catch (error: any) {
       console.error("Auth error:", error);
@@ -141,6 +148,7 @@ function MainLayout() {
         true,
       );
     } finally {
+      authFlags.signingUp = false;
       setIsSubmitting(false);
     }
   };
@@ -266,6 +274,7 @@ function MainLayout() {
           </TouchableOpacity>
         </View>
 
+        {/* CUSTOM FEEDBACK MODAL */}
         <Modal
           visible={feedbackModal.visible}
           transparent={true}
@@ -485,6 +494,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600",
   },
+
+  // MODAL STYLES
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.4)",
